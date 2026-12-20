@@ -104,7 +104,68 @@ export const elements = {
   contextVal: document.getElementById('context-val'),
   testConnectionBtn: document.getElementById('test-connection-btn'),
   connectionStatusBadge: document.getElementById('connection-status-badge'),
+
+  confirmDialog: document.getElementById('confirm-dialog'),
+  confirmDialogTitle: document.getElementById('confirm-dialog-title'),
+  confirmDialogDesc: document.getElementById('confirm-dialog-desc'),
+  confirmOkBtn: document.getElementById('confirm-ok-btn'),
+  confirmCancelBtn: document.getElementById('confirm-cancel-btn'),
 };
+
+function createSvgIcon(symbolId, size = 15) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('class', 'icon');
+  svg.setAttribute('width', String(size));
+  svg.setAttribute('height', String(size));
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+  use.setAttribute('href', `#${symbolId}`);
+  svg.appendChild(use);
+  return svg;
+}
+
+if (typeof HTMLDialogElement !== 'undefined' && !('closedBy' in HTMLDialogElement.prototype)) {
+  const outside = (e, dialog) => {
+    const r = dialog.getBoundingClientRect();
+    return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+  };
+  for (const dialog of document.querySelectorAll('dialog[closedby="any"]')) {
+    let pressedOutside = false;
+    dialog.addEventListener('pointerdown', (e) => { pressedOutside = outside(e, dialog); });
+    dialog.addEventListener('pointerup', (e) => { if (pressedOutside && outside(e, dialog)) dialog.close(); });
+  }
+}
+
+export function showConfirmDialog({ title, description = '', confirmLabel = '' } = {}) {
+  const dialog = elements.confirmDialog;
+  if (!dialog || typeof dialog.showModal !== 'function') {
+    return Promise.resolve(false);
+  }
+  if (elements.confirmDialogTitle) {
+    elements.confirmDialogTitle.textContent = title || '';
+  }
+  if (elements.confirmDialogDesc) {
+    elements.confirmDialogDesc.textContent = description || '';
+    elements.confirmDialogDesc.style.display = description ? 'block' : 'none';
+  }
+  if (elements.confirmOkBtn) {
+    elements.confirmOkBtn.textContent = confirmLabel || t(state.language, 'deleteBtn');
+  }
+  if (elements.confirmCancelBtn) {
+    elements.confirmCancelBtn.textContent = t(state.language, 'cancelBtn');
+  }
+
+  return new Promise((resolve) => {
+    const onClose = () => {
+      const confirmed = dialog.returnValue === 'confirm';
+      dialog.returnValue = '';
+      resolve(confirmed);
+    };
+    dialog.addEventListener('close', onClose, { once: true });
+    dialog.showModal();
+  });
+}
 
 let activeTypewriterTimer = null;
 let toastTimer = null;
@@ -174,10 +235,10 @@ export function applyTheme(themeName = state.theme) {
 
 export function applyCustomThemeColors(colors = state.customColors) {
   const root = document.documentElement;
-  const bg = colors.bgPrimary || '#09090b';
-  const surface = colors.bgSurface || '#121216';
-  const accent = colors.accentPrimary || '#10b981';
-  const text = colors.textPrimary || '#f4f4f5';
+  const bg = colors.bgPrimary || '#111110';
+  const surface = colors.bgSurface || '#181715';
+  const accent = colors.accentPrimary || '#d48453';
+  const text = colors.textPrimary || '#ece8df';
   const light = isLightColor(bg);
 
   root.style.setProperty('--bg-primary', bg);
@@ -423,7 +484,7 @@ export function renderChatsArchiveList({ onSelectChat } = {}) {
     renameBtn.className = 'chat-card-action-btn';
     renameBtn.title = t(state.language, 'renameTitle');
     renameBtn.setAttribute('aria-label', t(state.language, 'renameTitle'));
-    renameBtn.textContent = '✎';
+    renameBtn.appendChild(createSvgIcon('icon-edit', 14));
     renameBtn.addEventListener('click', (e) => {
       e.stopPropagation();
       startInlineChatRename(titleEl, chat, onSelectChat);
@@ -434,10 +495,14 @@ export function renderChatsArchiveList({ onSelectChat } = {}) {
     deleteBtn.className = 'chat-card-action-btn delete';
     deleteBtn.title = t(state.language, 'deleteTitle');
     deleteBtn.setAttribute('aria-label', t(state.language, 'deleteTitle'));
-    deleteBtn.textContent = '✕';
-    deleteBtn.addEventListener('click', (e) => {
+    deleteBtn.appendChild(createSvgIcon('icon-trash', 14));
+    deleteBtn.addEventListener('click', async (e) => {
       e.stopPropagation();
-      if (window.confirm(t(state.language, 'confirmDeleteChat'))) {
+      const confirmed = await showConfirmDialog({
+        title: t(state.language, 'confirmDeleteChat'),
+        description: chat.title,
+      });
+      if (confirmed) {
         deleteChatSession(chat.id);
         renderChatsArchiveList({ onSelectChat });
         renderHeaderInfo();

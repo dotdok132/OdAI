@@ -283,6 +283,8 @@ try {
   await page.click('#back-to-list-btn');
   await page.click('#main-settings-btn');
   await page.waitForSelector('#settings-modal.show');
+  const settingsText = await page.locator('#settings-modal').textContent();
+  assert.doesNotMatch(settingsText || '', /[⚡🌐📡🤖🚀🎭👁]/u, 'Settings modal must not use raw emojis');
   await page.locator('.settings-accordion-header').nth(2).click();
   await page.setInputFiles('#import-backup-file', {
     name: 'backup.json',
@@ -299,6 +301,24 @@ try {
   await page.waitForSelector('.toast-banner.ok');
   assert.equal(await page.evaluate(() => Boolean(window.__xss)), false, 'Imported malicious avatarUrl must be stripped');
   await page.click('#close-settings-modal');
+
+  // 10b. Native confirm dialog for deleting a chat (Cancel keeps, Delete removes)
+  const chatsBeforeDelete = await page.locator('#main-chats-list .chat-card-item').count();
+  await page.locator('#main-chats-list .chat-card-item').first().locator('.chat-card-action-btn.delete').click();
+  await page.waitForSelector('#confirm-dialog[open]');
+  await page.click('#confirm-cancel-btn');
+  await page.waitForSelector('#confirm-dialog', { state: 'hidden' });
+  assert.equal(await page.locator('#main-chats-list .chat-card-item').count(), chatsBeforeDelete, 'Cancelling confirm dialog must keep chat');
+
+  await page.locator('#main-chats-list .chat-card-item').first().locator('.chat-card-action-btn.delete').click();
+  await page.waitForSelector('#confirm-dialog[open]');
+  await page.click('#confirm-ok-btn');
+  await page.waitForSelector('#confirm-dialog', { state: 'hidden' });
+  await page.waitForFunction(
+    (expected) => document.querySelectorAll('#main-chats-list .chat-card-item').length === expected,
+    chatsBeforeDelete - 1,
+  );
+  assert.equal(await page.locator('#main-chats-list .chat-card-item').count(), chatsBeforeDelete - 1, 'Confirming delete dialog must remove chat');
 
   // 11. Mobile portrait (390x844) & landscape (844x390) layout checks
   for (const vp of [{ width: 390, height: 844 }, { width: 844, height: 390 }]) {

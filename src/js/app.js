@@ -673,7 +673,11 @@ function setupEventListeners() {
     btn.addEventListener('click', () => {
       const input = btn.previousElementSibling;
       if (input && input.tagName === 'INPUT') {
-        input.type = input.type === 'password' ? 'text' : 'password';
+        const show = input.type === 'password';
+        input.type = show ? 'text' : 'password';
+        btn.setAttribute('aria-pressed', String(show));
+        const useEl = btn.querySelector('use');
+        if (useEl) useEl.setAttribute('href', show ? '#icon-eye-off' : '#icon-eye');
       }
     });
   });
@@ -696,10 +700,10 @@ function setupEventListeners() {
 
   const onCustomColorChange = () => {
     state.customColors = {
-      bgPrimary: elements.customColorBg?.value || '#09090b',
-      bgSurface: elements.customColorSurface?.value || '#121216',
-      accentPrimary: elements.customColorAccent?.value || '#10b981',
-      textPrimary: elements.customColorText?.value || '#f4f4f5',
+      bgPrimary: elements.customColorBg?.value || '#111110',
+      bgSurface: elements.customColorSurface?.value || '#181715',
+      accentPrimary: elements.customColorAccent?.value || '#d48453',
+      textPrimary: elements.customColorText?.value || '#ece8df',
     };
     if (state.theme === 'custom') applyCustomThemeColors();
   };

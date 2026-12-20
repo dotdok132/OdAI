@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="theme-color" content="#09090b">
+  <meta name="theme-color" content="#111110">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <title>OdAI — Interactive AI Roleplay</title>
+  <title>OdAI · Interactive Fiction</title>
   <meta name="description" content="Fast interactive AI roleplay and text adventure with World Memory, Inventory, and multi-provider LLM support.">
   <link rel="icon" type="image/png" href="logo.png">
   <link rel="apple-touch-icon" href="logo.png">
@@ -142,6 +142,50 @@
       <symbol id="icon-droplet" viewBox="0 0 24 24">
         <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/>
       </symbol>
+      <symbol id="icon-sparkles" viewBox="0 0 24 24">
+        <path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2L12 3z"/>
+      </symbol>
+      <symbol id="icon-radio" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="2"/>
+        <path d="M16.24 7.76a6 6 0 0 1 0 8.49m-8.48-.01a6 6 0 0 1 0-8.49m11.31-2.82a10 10 0 0 1 0 14.14m-14.14 0a10 10 0 0 1 0-14.14"/>
+      </symbol>
+      <symbol id="icon-cpu" viewBox="0 0 24 24">
+        <rect x="4" y="4" width="16" height="16" rx="2"/>
+        <rect x="9" y="9" width="6" height="6"/>
+        <line x1="9" y1="1" x2="9" y2="4"/>
+        <line x1="15" y1="1" x2="15" y2="4"/>
+        <line x1="9" y1="20" x2="9" y2="23"/>
+        <line x1="15" y1="20" x2="15" y2="23"/>
+        <line x1="20" y1="9" x2="23" y2="9"/>
+        <line x1="20" y1="14" x2="23" y2="14"/>
+        <line x1="1" y1="9" x2="4" y2="9"/>
+        <line x1="1" y1="14" x2="4" y2="14"/>
+      </symbol>
+      <symbol id="icon-zap" viewBox="0 0 24 24">
+        <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
+      </symbol>
+      <symbol id="icon-layers" viewBox="0 0 24 24">
+        <polygon points="12 2 2 7 12 12 22 7 12 2"/>
+        <polyline points="2 17 12 22 22 17"/>
+        <polyline points="2 12 12 17 22 12"/>
+      </symbol>
+      <symbol id="icon-eye" viewBox="0 0 24 24">
+        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+        <circle cx="12" cy="12" r="3"/>
+      </symbol>
+      <symbol id="icon-eye-off" viewBox="0 0 24 24">
+        <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/>
+        <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/>
+        <path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/>
+        <line x1="1" y1="1" x2="23" y2="23"/>
+      </symbol>
+      <symbol id="icon-trash" viewBox="0 0 24 24">
+        <polyline points="3 6 5 6 21 6"/>
+        <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
+        <path d="M10 11v6"/>
+        <path d="M14 11v6"/>
+        <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>
+      </symbol>
     </defs>
   </svg>
 
@@ -181,11 +225,10 @@
           <div class="cai-character-profile" id="header-character-profile">
             <div class="cai-avatar-wrapper">
               <div class="cai-avatar-img" id="header-avatar-img">AI</div>
-              <div class="cai-avatar-status"></div>
             </div>
             <div class="cai-character-info">
               <div class="cai-character-name" id="header-character-name">OdAI Storyteller</div>
-              <div class="cai-character-sub" id="header-character-sub" data-i18n="interactiveDM">Interactive AI Storyteller</div>
+              <div class="cai-character-sub" id="header-character-sub" data-i18n="interactiveDM">Story Engine</div>
             </div>
           </div>
         </div>
@@ -409,7 +452,7 @@
           <span data-i18n="aiCreatorTitle">Auto-Generate AI Character</span>
         </div>
         <div class="ai-creator-sub" data-i18n="aiCreatorSub">
-          Enter franchise title and character name — AI will generate lore, personality, and an opening scene.
+          Enter a world and character name to generate lore, voice, and an opening scene.
         </div>
 
         <div class="form-row-2col">
@@ -504,7 +547,7 @@
           <div class="settings-group">
             <label for="theme-select" class="settings-label" data-i18n="selectThemeLabel">Select Color Theme:</label>
             <select class="input-sm custom-dark-select" id="theme-select">
-              <option value="dark" selected data-i18n="themeDefault">Onyx Dark (Default)</option>
+              <option value="dark" selected data-i18n="themeDefault">Charcoal Ink (Default)</option>
               <option value="emerald" data-i18n="themeEmerald">Dark Emerald</option>
               <option value="purple" data-i18n="themePurple">Cyber Purple</option>
               <option value="crimson" data-i18n="themeCrimson">Vampire Crimson</option>
@@ -517,19 +560,19 @@
           <div class="custom-theme-box" id="custom-theme-box" style="display: none;">
             <div class="color-picker-row">
               <label for="custom-color-bg" class="color-picker-label" data-i18n="customBgPrimary">Main Background</label>
-              <input type="color" id="custom-color-bg" class="color-picker-input" value="#09090b">
+              <input type="color" id="custom-color-bg" class="color-picker-input" value="#111110">
             </div>
             <div class="color-picker-row">
               <label for="custom-color-surface" class="color-picker-label" data-i18n="customBgSurface">Surface &amp; Cards</label>
-              <input type="color" id="custom-color-surface" class="color-picker-input" value="#121215">
+              <input type="color" id="custom-color-surface" class="color-picker-input" value="#181715">
             </div>
             <div class="color-picker-row">
               <label for="custom-color-accent" class="color-picker-label" data-i18n="customAccent">Accent Color</label>
-              <input type="color" id="custom-color-accent" class="color-picker-input" value="#10b981">
+              <input type="color" id="custom-color-accent" class="color-picker-input" value="#d48453">
             </div>
             <div class="color-picker-row">
               <label for="custom-color-text" class="color-picker-label" data-i18n="customText">Text Color</label>
-              <input type="color" id="custom-color-text" class="color-picker-input" value="#e4e4e7">
+              <input type="color" id="custom-color-text" class="color-picker-input" value="#ece8df">
             </div>
           </div>
         </div>
@@ -572,10 +615,10 @@
       <div class="accordion-item active" data-provider="gemini">
         <button type="button" class="accordion-header" aria-expanded="true">
           <div class="accordion-title-row">
-            <span class="accordion-icon" aria-hidden="true">⚡</span>
+            <span class="accordion-icon" aria-hidden="true"><svg class="icon" width="17" height="17" viewBox="0 0 24 24"><use href="#icon-sparkles"></use></svg></span>
             <div class="accordion-text">
               <div class="accordion-title">Google Gemini API</div>
-              <div class="accordion-sub" data-i18n="geminiSub">Free tier, no PC or servers required</div>
+              <div class="accordion-sub" data-i18n="geminiSub">Direct browser API with free tier</div>
             </div>
           </div>
           <div class="accordion-radio" aria-hidden="true"></div>
@@ -588,7 +631,7 @@
             </div>
             <div class="input-with-icon">
               <input type="password" class="input-sm custom-dark-input" id="gemini-key-input" placeholder="AIzaSy...">
-              <button class="btn-icon toggle-pass-btn" type="button" aria-label="Toggle API key visibility">👁</button>
+              <button class="btn-icon toggle-pass-btn" type="button" aria-label="Toggle API key visibility" aria-pressed="false"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-eye"></use></svg></button>
             </div>
           </div>
           <div class="form-group">
@@ -608,7 +651,7 @@
       <div class="accordion-item" data-provider="openrouter">
         <button type="button" class="accordion-header" aria-expanded="false">
           <div class="accordion-title-row">
-            <span class="accordion-icon" aria-hidden="true">🌐</span>
+            <span class="accordion-icon" aria-hidden="true"><svg class="icon" width="17" height="17" viewBox="0 0 24 24"><use href="#icon-globe"></use></svg></span>
             <div class="accordion-text">
               <div class="accordion-title">OpenRouter API</div>
               <div class="accordion-sub" data-i18n="openrouterSub">Llama 3.3 70B, Claude, DeepSeek, Qwen</div>
@@ -624,7 +667,7 @@
             </div>
             <div class="input-with-icon">
               <input type="password" class="input-sm custom-dark-input" id="openrouter-key-input" placeholder="sk-or-v1-...">
-              <button class="btn-icon toggle-pass-btn" type="button" aria-label="Toggle API key visibility">👁</button>
+              <button class="btn-icon toggle-pass-btn" type="button" aria-label="Toggle API key visibility" aria-pressed="false"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-eye"></use></svg></button>
             </div>
           </div>
           <div class="form-group">
@@ -650,7 +693,7 @@
       <div class="accordion-item" data-provider="g4f">
         <button type="button" class="accordion-header" aria-expanded="false">
           <div class="accordion-title-row">
-            <span class="accordion-icon" aria-hidden="true">📡</span>
+            <span class="accordion-icon" aria-hidden="true"><svg class="icon" width="17" height="17" viewBox="0 0 24 24"><use href="#icon-radio"></use></svg></span>
             <div class="accordion-text">
               <div class="accordion-title">g4f Python Server</div>
               <div class="accordion-sub" data-i18n="g4fSub">Connect to Python backend on PC or Cloud</div>
@@ -671,7 +714,7 @@
       <div class="accordion-item" data-provider="openai">
         <button type="button" class="accordion-header" aria-expanded="false">
           <div class="accordion-title-row">
-            <span class="accordion-icon" aria-hidden="true">🤖</span>
+            <span class="accordion-icon" aria-hidden="true"><svg class="icon" width="17" height="17" viewBox="0 0 24 24"><use href="#icon-cpu"></use></svg></span>
             <div class="accordion-text">
               <div class="accordion-title">OpenAI / Local API (Ollama / LM Studio)</div>
               <div class="accordion-sub" data-i18n="openaiSub">Custom Base URL for any OpenAI-compatible API</div>
@@ -688,7 +731,7 @@
             <label for="api-key-input" class="form-label" data-i18n="apiKeyLabel">API Key</label>
             <div class="input-with-icon">
               <input type="password" class="input-sm custom-dark-input" id="api-key-input" placeholder="sk-...">
-              <button class="btn-icon toggle-pass-btn" type="button" aria-label="Toggle API key visibility">👁</button>
+              <button class="btn-icon toggle-pass-btn" type="button" aria-label="Toggle API key visibility" aria-pressed="false"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-eye"></use></svg></button>
             </div>
           </div>
           <div class="form-group">
@@ -702,10 +745,10 @@
       <div class="accordion-item" data-provider="groq">
         <button type="button" class="accordion-header" aria-expanded="false">
           <div class="accordion-title-row">
-            <span class="accordion-icon" aria-hidden="true">🚀</span>
+            <span class="accordion-icon" aria-hidden="true"><svg class="icon" width="17" height="17" viewBox="0 0 24 24"><use href="#icon-zap"></use></svg></span>
             <div class="accordion-text">
               <div class="accordion-title">Groq API</div>
-              <div class="accordion-sub" data-i18n="groqSub">Ultra-fast inference with free tier</div>
+              <div class="accordion-sub" data-i18n="groqSub">Fast Llama and DeepSeek inference</div>
             </div>
           </div>
           <div class="accordion-radio" aria-hidden="true"></div>
@@ -718,7 +761,7 @@
             </div>
             <div class="input-with-icon">
               <input type="password" class="input-sm custom-dark-input" id="groq-key-input" placeholder="gsk_...">
-              <button class="btn-icon toggle-pass-btn" type="button" aria-label="Toggle API key visibility">👁</button>
+              <button class="btn-icon toggle-pass-btn" type="button" aria-label="Toggle API key visibility" aria-pressed="false"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-eye"></use></svg></button>
             </div>
           </div>
           <div class="form-group">
@@ -737,7 +780,7 @@
       <div class="accordion-item" data-provider="anthropic">
         <button type="button" class="accordion-header" aria-expanded="false">
           <div class="accordion-title-row">
-            <span class="accordion-icon" aria-hidden="true">🎭</span>
+            <span class="accordion-icon" aria-hidden="true"><svg class="icon" width="17" height="17" viewBox="0 0 24 24"><use href="#icon-layers"></use></svg></span>
             <div class="accordion-text">
               <div class="accordion-title">Anthropic Claude API</div>
               <div class="accordion-sub" data-i18n="anthropicSub">Claude 3.5 Sonnet, Haiku &amp; Opus</div>
@@ -753,7 +796,7 @@
             </div>
             <div class="input-with-icon">
               <input type="password" class="input-sm custom-dark-input" id="anthropic-key-input" placeholder="sk-ant-api03-...">
-              <button class="btn-icon toggle-pass-btn" type="button" aria-label="Toggle API key visibility">👁</button>
+              <button class="btn-icon toggle-pass-btn" type="button" aria-label="Toggle API key visibility" aria-pressed="false"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-eye"></use></svg></button>
             </div>
           </div>
           <div class="form-group">
@@ -797,6 +840,16 @@
       </div>
     </div>
   </div>
+
+  <!-- Native Accessible Confirmation Dialog -->
+  <dialog id="confirm-dialog" class="confirm-dialog" closedby="any" aria-labelledby="confirm-dialog-title">
+    <h1 class="confirm-dialog-title" id="confirm-dialog-title"></h1>
+    <p class="confirm-dialog-desc" id="confirm-dialog-desc"></p>
+    <form method="dialog" class="confirm-dialog-actions">
+      <button type="submit" value="cancel" class="btn-secondary" id="confirm-cancel-btn" autofocus data-i18n="cancelBtn">Cancel</button>
+      <button type="submit" value="confirm" class="btn-danger" id="confirm-ok-btn" data-i18n="deleteBtn">Delete</button>
+    </form>
+  </dialog>
 
   <script type="module" src="/src/js/app.js"></script>
 </body>

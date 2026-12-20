@@ -1,14 +1,14 @@
 {
-  "name": "OdAI — Interactive AI Roleplay",
+  "name": "OdAI · Interactive Fiction",
   "short_name": "OdAI",
-  "description": "Fast interactive AI roleplay and text adventure app.",
+  "description": "Interactive fiction and roleplay app.",
   "start_url": "./",
   "id": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#09090b",
-  "theme_color": "#09090b",
+  "background_color": "#111110",
+  "theme_color": "#111110",
   "icons": [
     {
       "src": "logo.png",
