@@ -118,10 +118,14 @@ try {
     assert.notEqual(ic.stroke, 'none', `Icon missing stroke: ${JSON.stringify(ic)}`);
   }
 
-  // 2. Scenario modal creates EXACTLY 1 new chat
+  // 2. Scenario modal creates EXACTLY 1 new chat (and lower controls are not crushed)
   const initialChatCount = await page.locator('#main-chats-list .chat-card-item').count();
   await page.click('#fab-new-chat-btn');
   await page.waitForSelector('#scenario-modal.show');
+  const creatorBtnBox = await page.locator('#ai-creator-submit-btn').boundingBox();
+  const caiFileBtnBox = await page.locator('#cai-file-btn').boundingBox();
+  assert.ok(creatorBtnBox && creatorBtnBox.height >= 34, `#ai-creator-submit-btn clipped: ${creatorBtnBox?.height}`);
+  assert.ok(caiFileBtnBox && caiFileBtnBox.height >= 34, `#cai-file-btn clipped: ${caiFileBtnBox?.height}`);
   await page.click('.scenario-card[data-scenario="cyberpunk"]');
   await page.waitForSelector('#view-chat.active');
 
@@ -139,9 +143,30 @@ try {
   assert.equal(await firstAccordionContent.isVisible(), false, 'Settings accordion should start collapsed');
   await page.locator('.settings-accordion-header').first().click();
   assert.equal(await firstAccordionContent.isVisible(), true, 'Settings accordion should expand on click');
+  await page.locator('.settings-accordion-header').nth(1).click();
+  await page.locator('.settings-accordion-header').nth(2).click();
+
+  // Verify no flex-column crushing in settings accordions
+  const genAccHeights = await page.locator('.settings-accordion-item').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height));
+  for (const h of genAccHeights) {
+    assert.ok(h >= 44, `Settings accordion item crushed: ${h}`);
+  }
+  const provAccHeights = await page.locator('.accordion-item').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height));
+  for (const h of provAccHeights) {
+    assert.ok(h >= 44, `Provider accordion item crushed: ${h}`);
+  }
+  const activeAccBox = await page.locator('.accordion-item.active').boundingBox();
+  const gemKeyBox = await page.locator('#gemini-key-input').boundingBox();
+  assert.ok(activeAccBox && activeAccBox.height >= 180, `Active provider accordion too short: ${activeAccBox?.height}`);
+  assert.ok(gemKeyBox && gemKeyBox.y + gemKeyBox.height <= activeAccBox.y + activeAccBox.height + 1, 'Gemini key input clipped inside accordion');
+  const isScrollable = await page.locator('.settings-list-container').evaluate((el) => el.scrollHeight > el.clientHeight);
+  assert.equal(isScrollable, true, 'Settings container must be scrollable when accordions are expanded');
+  await page.locator('#test-connection-btn').scrollIntoViewIfNeeded();
 
   // Fill Gemini key & test connection
+  await page.locator('#gemini-key-input').scrollIntoViewIfNeeded();
   await page.fill('#gemini-key-input', 'AIzaTestKey123');
+  await page.locator('#test-connection-btn').scrollIntoViewIfNeeded();
   await page.click('#test-connection-btn');
   await page.waitForFunction(() => document.getElementById('connection-status-badge')?.textContent?.includes('Gemini OK'));
 
@@ -151,8 +176,8 @@ try {
   await page.fill('#context-slider', '16');
   await page.dispatchEvent('#context-slider', 'input');
 
-  // Switch theme to light & verify variable updated
-  await page.locator('.settings-accordion-header').nth(1).click();
+  // Switch theme to light & verify variable updated (theme accordion is already expanded above)
+  await page.locator('#theme-select').scrollIntoViewIfNeeded();
   await page.selectOption('#theme-select', 'light');
   const lightBg = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--bg-primary').trim());
   assert.equal(lightBg, '#f6f1e7', 'Light theme should update --bg-primary');
@@ -176,9 +201,19 @@ try {
   await page.click('#close-settings-modal');
   await page.waitForSelector('#settings-modal', { state: 'hidden' });
 
-  // 4. Send message, verify Markdown & XSS safety
+  // 4. Send message, verify Markdown & XSS safety (plus chat dropdown item heights)
   await page.locator('#main-chats-list .chat-card-item').first().click();
   await page.waitForSelector('#view-chat.active');
+  await page.click('#chat-menu-btn');
+  await page.waitForSelector('#chat-dropdown-menu.show');
+  const dropdownHeights = await page.locator('#chat-dropdown-menu .dropdown-item').evaluateAll((els) =>
+    els.filter((el) => getComputedStyle(el).display !== 'none').map((el) => el.getBoundingClientRect().height),
+  );
+  assert.ok(dropdownHeights.length >= 4, 'Expected visible dropdown items');
+  for (const h of dropdownHeights) {
+    assert.ok(h >= 34, `Dropdown item clipped/too short: ${h}`);
+  }
+  await page.keyboard.press('Escape');
   await page.fill('#prompt-input', 'I look around the neon alley.');
   await page.click('#send-btn');
 
