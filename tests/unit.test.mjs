@@ -3,7 +3,12 @@ import assert from 'node:assert/strict';
 import { I18N, SCENARIOS } from '../src/js/config.js';
 import { escapeHTML, sanitizeImageUrl, validateBackupPayload } from '../src/js/security.js';
 import { constructAIPrompt, parseItemsFromAIText, sanitizeAIResponseText } from '../src/js/prompts.js';
-import { normalizeConversationMessages } from '../src/js/providers.js';
+import {
+  buildGeminiEndpointUrl,
+  clearGeminiEndpointCache,
+  normalizeConversationMessages,
+  testAIConnection,
+} from '../src/js/providers.js';
 
 test('I18N: all 4 languages share identical key sets with no missing translations', () => {
   const langs = ['en', 'ru', 'uk', 'es'];
@@ -170,4 +175,43 @@ test('constructAIPrompt omits both casual and realism lines when both flags are 
   });
   assert.doesNotMatch(prompt.systemPrompt, /Casual mode:/);
   assert.doesNotMatch(prompt.systemPrompt, /Realism mode:/);
+});
+
+test('buildGeminiEndpointUrl formats AI Studio and Vertex AI Express URLs', () => {
+  assert.equal(
+    buildGeminiEndpointUrl('gemini-2.5-flash', 'aistudio'),
+    'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',
+  );
+  assert.equal(
+    buildGeminiEndpointUrl('gemini-2.5-flash', 'vertex'),
+    'https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.5-flash:generateContent',
+  );
+});
+
+test('testAIConnection falls back to Vertex AI Express for AQ. keys when AI Studio returns 403', async () => {
+  const origFetch = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (url, options) => {
+    calls.push({ url: String(url), headers: options?.headers || {} });
+    if (String(url).includes('generativelanguage.googleapis.com')) {
+      return new Response(JSON.stringify({ error: { message: 'Permission denied' } }), {
+        status: 403,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+    return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: 'pong' }] } }] }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  };
+  try {
+    const res = await testAIConnection({ mode: 'gemini', geminiKey: 'AQ.AbTestVertexKey', geminiModel: 'auto' });
+    assert.deepEqual(res, { ok: true, message: 'Gemini OK (Vertex Express)' });
+    assert.equal(calls.length, 2);
+    assert.ok(calls[1].url.startsWith('https://aiplatform.googleapis.com/v1/publishers/google/models/'));
+    assert.equal(calls[1].headers['x-goog-api-key'], 'AQ.AbTestVertexKey');
+  } finally {
+    globalThis.fetch = origFetch;
+    clearGeminiEndpointCache();
+  }
 });

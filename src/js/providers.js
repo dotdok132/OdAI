@@ -112,26 +112,33 @@ export async function getValidGeminiModelsFromAPI(apiKey) {
   }
 }
 
+const geminiEndpointCache = new Map();
+
+export function clearGeminiEndpointCache() {
+  geminiEndpointCache.clear();
+}
+
+export function buildGeminiEndpointUrl(model, endpoint = 'aistudio') {
+  const encoded = encodeURIComponent(model);
+  if (endpoint === 'vertex') {
+    return `https://aiplatform.googleapis.com/v1/publishers/google/models/${encoded}:generateContent`;
+  }
+  return `https://generativelanguage.googleapis.com/v1beta/models/${encoded}:generateContent`;
+}
+
 async function callGemini(promptData, config) {
   const apiKey = (config.geminiKey || '').trim();
   if (!apiKey) throw new Error('Gemini API key is not configured.');
 
-  const selected = (config.geminiModel || 'auto').trim();
-  const candidates = [];
-  if (selected && selected !== 'auto') {
-    candidates.push(selected);
-  } else {
-    const discovered = await getValidGeminiModelsFromAPI(apiKey);
-    if (discovered.length > 0) {
-      const discoveredSet = new Set(discovered);
-      const preferredFallbacks = GEMINI_FALLBACK_MODELS.filter((m) => discoveredSet.has(m));
-      const otherFlash = discovered.filter((m) => m.includes('flash') && !m.includes('lite'));
-      candidates.push(...preferredFallbacks, ...otherFlash);
-    }
-    candidates.push(...GEMINI_FALLBACK_MODELS);
-  }
-  const uniqueModels = [...new Set(candidates)].slice(0, 3);
+  const isAQKey = apiKey.startsWith('AQ.');
+  const cachedEndpoint = geminiEndpointCache.get(apiKey);
+  const endpoints = cachedEndpoint === 'vertex'
+    ? ['vertex', 'aistudio']
+    : isAQKey
+      ? ['aistudio', 'vertex']
+      : ['aistudio'];
 
+  const selected = (config.geminiModel || 'auto').trim();
   const normalized = normalizeConversationMessages(promptData.messages, {
     assistantRole: 'model',
     requireFirstUser: true,
@@ -152,38 +159,76 @@ async function callGemini(promptData, config) {
   };
 
   let lastErr = null;
-  for (const model of uniqueModels) {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
-    const res = await fetchWithTimeout(
-      url,
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-goog-api-key': apiKey,
+  for (let ei = 0; ei < endpoints.length; ei++) {
+    const endpoint = endpoints[ei];
+    const hasFallbackEndpoint = ei + 1 < endpoints.length;
+
+    const candidates = [];
+    if (selected && selected !== 'auto') {
+      candidates.push(selected);
+    } else if (endpoint === 'aistudio') {
+      const discovered = await getValidGeminiModelsFromAPI(apiKey);
+      if (discovered.length > 0) {
+        const discoveredSet = new Set(discovered);
+        const preferredFallbacks = GEMINI_FALLBACK_MODELS.filter((m) => discoveredSet.has(m));
+        const otherFlash = discovered.filter((m) => m.includes('flash') && !m.includes('lite'));
+        candidates.push(...preferredFallbacks, ...otherFlash);
+      }
+      candidates.push(...GEMINI_FALLBACK_MODELS);
+    } else {
+      candidates.push(...GEMINI_FALLBACK_MODELS.filter((m) => !m.endsWith('-latest')));
+    }
+    const uniqueModels = [...new Set(candidates)].slice(0, 3);
+
+    let endpointRejected = false;
+    for (const model of uniqueModels) {
+      const url = buildGeminiEndpointUrl(model, endpoint);
+      const res = await fetchWithTimeout(
+        url,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': apiKey,
+          },
+          body: JSON.stringify(body),
         },
-        body: JSON.stringify(body),
-      },
-      25000,
-    );
+        25000,
+      );
 
-    if (res.ok) {
-      const data = await res.json();
-      const parts = data?.candidates?.[0]?.content?.parts;
-      const text = Array.isArray(parts)
-        ? parts.filter((p) => !p.thought).map((p) => p.text || '').join('').trim()
-        : '';
-      if (text) return text;
-      lastErr = new Error(`Model ${model} returned empty content.`);
-      continue;
-    }
+      if (res.ok) {
+        const data = await res.json();
+        const parts = data?.candidates?.[0]?.content?.parts;
+        const text = Array.isArray(parts)
+          ? parts.filter((p) => !p.thought).map((p) => p.text || '').join('').trim()
+          : '';
+        if (text) {
+          geminiEndpointCache.set(apiKey, endpoint);
+          return text;
+        }
+        lastErr = new Error(`Model ${model} returned empty content.`);
+        continue;
+      }
 
-    const msg = await readErrorMessage(res);
-    lastErr = new Error(msg);
-    // Bail immediately on auth or rate-limit errors instead of stalling across fallbacks
-    if (res.status === 401 || res.status === 403 || res.status === 429) {
-      throw lastErr;
+      const msg = await readErrorMessage(res);
+      lastErr = new Error(msg);
+
+      if (res.status === 429) {
+        throw lastErr;
+      }
+      if (res.status === 401 || res.status === 403) {
+        endpointRejected = true;
+        if (hasFallbackEndpoint) break;
+        if (isAQKey && res.status === 401) {
+          throw new Error(`${msg} (Newly created AQ. keys may take up to 1 minute to activate.)`);
+        }
+        throw lastErr;
+      }
+      if (res.status === 400 || res.status === 404) {
+        endpointRejected = true;
+      }
     }
+    if (!endpointRejected) break;
   }
   throw lastErr || new Error('Gemini API request failed.');
 }
@@ -429,10 +474,42 @@ export async function testAIConnection(config = state.engineConfig) {
           { headers: { 'x-goog-api-key': key } },
           10000,
         );
-        if (!res.ok) return { ok: false, message: await readErrorMessage(res) };
-        const data = await res.json();
-        const count = Array.isArray(data.models) ? data.models.length : 0;
-        return { ok: true, message: `Gemini OK (${count} models)` };
+        if (res.ok) {
+          geminiEndpointCache.set(key, 'aistudio');
+          const data = await res.json();
+          const count = Array.isArray(data.models) ? data.models.length : 0;
+          return { ok: true, message: `Gemini OK (${count} models)` };
+        }
+        const aiStudioErr = await readErrorMessage(res);
+        if (key.startsWith('AQ.')) {
+          const probeModel =
+            config.geminiModel && config.geminiModel !== 'auto' && !config.geminiModel.endsWith('-latest')
+              ? config.geminiModel
+              : 'gemini-2.5-flash';
+          const vRes = await fetchWithTimeout(
+            buildGeminiEndpointUrl(probeModel, 'vertex'),
+            {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'x-goog-api-key': key,
+              },
+              body: JSON.stringify({
+                contents: [{ role: 'user', parts: [{ text: 'ping' }] }],
+                generationConfig: { maxOutputTokens: 8 },
+              }),
+            },
+            12000,
+          );
+          if (vRes.ok) {
+            geminiEndpointCache.set(key, 'vertex');
+            return { ok: true, message: 'Gemini OK (Vertex Express)' };
+          }
+          if (res.status === 401 || vRes.status === 401) {
+            return { ok: false, message: `${aiStudioErr} (Newly created AQ. keys may take up to 1 min to activate)` };
+          }
+        }
+        return { ok: false, message: aiStudioErr };
       }
       case 'openrouter': {
         const key = (config.openrouterKey || '').trim();

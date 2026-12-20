@@ -163,9 +163,9 @@ try {
   assert.equal(isScrollable, true, 'Settings container must be scrollable when accordions are expanded');
   await page.locator('#test-connection-btn').scrollIntoViewIfNeeded();
 
-  // Fill Gemini key & test connection
+  // Fill Gemini key & test connection (using new AQ. key format)
   await page.locator('#gemini-key-input').scrollIntoViewIfNeeded();
-  await page.fill('#gemini-key-input', 'AIzaTestKey123');
+  await page.fill('#gemini-key-input', 'AQ.AbTestKey123');
   await page.locator('#test-connection-btn').scrollIntoViewIfNeeded();
   await page.click('#test-connection-btn');
   await page.waitForFunction(() => document.getElementById('connection-status-badge')?.textContent?.includes('Gemini OK'));
@@ -227,8 +227,8 @@ try {
 
   // Verify Gemini API key was sent in header, NOT query string
   const lastGemReq = geminiRequests.at(-1);
-  assert.equal(lastGemReq.url.includes('AIzaTestKey123'), false, 'API key must not be in query string');
-  assert.equal(lastGemReq.headers['x-goog-api-key'], 'AIzaTestKey123', 'API key must be in x-goog-api-key header');
+  assert.equal(lastGemReq.url.includes('AQ.AbTestKey123'), false, 'API key must not be in query string');
+  assert.equal(lastGemReq.headers['x-goog-api-key'], 'AQ.AbTestKey123', 'API key must be in x-goog-api-key header');
 
   // 5. Swipe regenerate must NOT include the old AI message being regenerated
   const countBeforeSwipe = geminiRequests.length;
