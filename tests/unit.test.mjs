@@ -6,9 +6,12 @@ import { constructAIPrompt, parseItemsFromAIText, sanitizeAIResponseText } from 
 import {
   buildGeminiEndpointUrl,
   clearGeminiEndpointCache,
+  generateStoryReply,
   normalizeConversationMessages,
+  rankGeminiModels,
   testAIConnection,
 } from '../src/js/providers.js';
+import { state } from '../src/js/state.js';
 
 test('I18N: all 4 languages share identical key sets with no missing translations', () => {
   const langs = ['en', 'ru', 'uk', 'es'];
@@ -230,5 +233,86 @@ test('testAIConnection rejects pasted Google Project ID (gen-lang-client-...) wi
     assert.equal(called, false);
   } finally {
     globalThis.fetch = origFetch;
+  }
+});
+
+test('rankGeminiModels orders newest free-tier flash models first and excludes non-chat models', () => {
+  const ranked = rankGeminiModels([
+    'text-embedding-004',
+    'gemini-3.1-flash-image',
+    'gemini-4-live',
+    'gemini-2.5-pro',
+    'gemma-4-27b-it',
+    'gemini-2.5-flash',
+    'gemini-3.5-flash-lite',
+    'gemini-3.8-flash',
+  ]);
+  assert.deepEqual(ranked, [
+    'gemini-3.8-flash',
+    'gemini-3.5-flash-lite',
+    'gemini-2.5-flash',
+    'gemma-4-27b-it',
+    'gemini-2.5-pro',
+  ]);
+});
+
+test('generateStoryReply in Gemini auto mode falls back on 429, caches working model, and strips systemInstruction for gemma', async () => {
+  const origFetch = globalThis.fetch;
+  const origConfig = { ...state.engineConfig };
+  const calls = [];
+  clearGeminiEndpointCache();
+  state.engineConfig = {
+    ...state.engineConfig,
+    mode: 'gemini',
+    geminiKey: 'AQ.AbTestAutoKey',
+    geminiModel: 'auto',
+  };
+
+  globalThis.fetch = async (url, options) => {
+    const u = String(url);
+    calls.push({ url: u, body: options?.body ? JSON.parse(options.body) : null });
+    if (u.endsWith('/models')) {
+      return new Response(
+        JSON.stringify({
+          models: [
+            { name: 'models/gemini-3.8-flash', supportedGenerationMethods: ['generateContent'] },
+            { name: 'models/gemma-4-27b-it', supportedGenerationMethods: ['generateContent'] },
+          ],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      );
+    }
+    if (u.includes('gemini-3.8-flash')) {
+      return new Response(JSON.stringify({ error: { message: 'Quota exceeded' } }), {
+        status: 429,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+    return new Response(
+      JSON.stringify({ candidates: [{ content: { parts: [{ text: 'Hello from Gemma!' }] } }] }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } },
+    );
+  };
+
+  try {
+    const history = [{ type: 'user', text: 'Knock knock' }];
+    const first = await generateStoryReply(history);
+    assert.equal(first, 'Hello from Gemma!');
+
+    const gemmaCall = calls.find((c) => c.url.includes('gemma-4-27b-it'));
+    assert.ok(gemmaCall, 'Should fall back to gemma-4-27b-it after 429');
+    assert.equal('systemInstruction' in gemmaCall.body, false, 'Gemma requests must omit systemInstruction');
+    assert.ok(gemmaCall.body.contents[0].parts[0].text.includes('[System Instructions]'));
+
+    // Second call should go directly to cached working model without refetching /models or retrying 429 model
+    calls.length = 0;
+    const second = await generateStoryReply(history);
+    assert.equal(second, 'Hello from Gemma!');
+    assert.equal(calls.length, 1);
+    assert.ok(calls[0].url.includes('gemma-4-27b-it'));
+  } finally {
+    globalThis.fetch = origFetch;
+    state.engineConfig = origConfig;
+    clearGeminiEndpointCache();
   }
 });

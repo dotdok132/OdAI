@@ -39,6 +39,7 @@ import {
   hasOpenModal,
   openModal,
   openSidebarDrawer,
+  populateGeminiModelOptions,
   renderChatsArchiveList,
   renderHeaderInfo,
   renderInventory,
@@ -742,6 +743,9 @@ function setupEventListeners() {
     elements.testConnectionBtn.disabled = false;
     badge.className = `connection-status-badge ${result.ok ? 'ok' : 'error'}`;
     badge.textContent = result.message || t(state.language, result.ok ? 'connectionOk' : 'connectionFailed');
+    if (result.ok && Array.isArray(result.models) && result.models.length) {
+      populateGeminiModelOptions(result.models);
+    }
   });
 
   // Backup Export & Import

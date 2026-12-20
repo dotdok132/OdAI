@@ -89,8 +89,67 @@ export function normalizeConversationMessages(
   return normalized;
 }
 
-export async function getValidGeminiModelsFromAPI(apiKey) {
+const GEMINI_NON_CHAT_RE = /(embedding|imagen|image|tts|audio|live|vision|aqa|robotics|computer-use|veo|lyria|learnlm)/i;
+const GEMINI_MODELS_CACHE_TTL_MS = 10 * 60 * 1000;
+const GEMINI_429_COOLDOWN_MS = 60 * 1000;
+
+const geminiEndpointCache = new Map();
+const geminiModelsCache = new Map();
+const geminiWorkingModelCache = new Map();
+const geminiRateLimitedUntil = new Map();
+
+export function clearGeminiEndpointCache() {
+  geminiEndpointCache.clear();
+  geminiModelsCache.clear();
+  geminiWorkingModelCache.clear();
+  geminiRateLimitedUntil.clear();
+}
+
+function scoreGeminiModel(name) {
+  const lower = String(name || '').toLowerCase();
+  const verMatch = lower.match(/(?:gemini|gemma)-(\d+(?:\.\d+)?)/i);
+  const version = verMatch ? parseFloat(verMatch[1]) : 0;
+
+  let score;
+  if (lower === 'gemini-flash-latest') {
+    score = 400;
+  } else if (lower === 'gemini-flash-lite-latest') {
+    score = 360;
+  } else if (lower.startsWith('gemma-')) {
+    score = 180 + version * 20;
+  } else if (lower.includes('hydrogen')) {
+    score = version * 100 + 50;
+  } else if (lower.includes('flash') && lower.includes('preview')) {
+    score = version * 100 + 20;
+  } else if (lower.includes('flash-lite') && !lower.includes('exp')) {
+    score = version * 100 + 30;
+  } else if (lower.includes('flash') && !lower.includes('lite') && !lower.includes('exp')) {
+    score = version * 100 + 60;
+  } else {
+    // Pro / carbon / neon / other chat models (often paid-only or tighter free quota)
+    score = 100 + version * 20;
+  }
+
+  if (lower.includes('-exp')) score -= 35;
+  if (/-\d{3}$/.test(lower) || /-\d{2}-\d{4}$/.test(lower)) score -= 15;
+  return score;
+}
+
+export function rankGeminiModels(models) {
+  const unique = [...new Set(
+    (Array.isArray(models) ? models : [])
+      .map((m) => String(m || '').replace(/^models\//, '').trim())
+      .filter((name) => name && /^(gemini|gemma)-/i.test(name) && !GEMINI_NON_CHAT_RE.test(name)),
+  )];
+  return unique.sort((a, b) => scoreGeminiModel(b) - scoreGeminiModel(a));
+}
+
+export async function getValidGeminiModelsFromAPI(apiKey, { forceRefresh = false } = {}) {
   if (!apiKey) return [];
+  const cached = geminiModelsCache.get(apiKey);
+  if (!forceRefresh && cached && Date.now() - cached.fetchedAt < GEMINI_MODELS_CACHE_TTL_MS) {
+    return cached.models;
+  }
   try {
     const res = await fetchWithTimeout(
       'https://generativelanguage.googleapis.com/v1beta/models',
@@ -103,19 +162,15 @@ export async function getValidGeminiModelsFromAPI(apiKey) {
     if (!res.ok) return [];
     const data = await res.json();
     if (!Array.isArray(data.models)) return [];
-    return data.models
+    const rawNames = data.models
       .filter((m) => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
-      .map((m) => String(m.name || '').replace(/^models\//, ''))
-      .filter((name) => name.includes('gemini') && !/(embedding|imagen|image|tts|audio|live|vision|aqa|robotics|computer-use|exp|preview)/i.test(name));
+      .map((m) => String(m.name || '').replace(/^models\//, ''));
+    const ranked = rankGeminiModels(rawNames);
+    geminiModelsCache.set(apiKey, { models: ranked, fetchedAt: Date.now() });
+    return ranked;
   } catch {
     return [];
   }
-}
-
-const geminiEndpointCache = new Map();
-
-export function clearGeminiEndpointCache() {
-  geminiEndpointCache.clear();
 }
 
 export function buildGeminiEndpointUrl(model, endpoint = 'aistudio') {
@@ -148,49 +203,69 @@ async function callGemini(promptData, config) {
       : ['aistudio'];
 
   const selected = (config.geminiModel || 'auto').trim();
+  const isAuto = !selected || selected === 'auto';
   const normalized = normalizeConversationMessages(promptData.messages, {
     assistantRole: 'model',
     requireFirstUser: true,
     requireLastUser: true,
   });
-  const contents = normalized.map((m) => ({
+  const baseContents = normalized.map((m) => ({
     role: m.role,
     parts: [{ text: m.content }],
   }));
-
-  const body = {
-    systemInstruction: { parts: [{ text: promptData.systemPrompt }] },
-    contents,
-    generationConfig: {
-      temperature: Number(config.temperature) || 0.8,
-      maxOutputTokens: 2048,
-    },
-  };
 
   let lastErr = null;
   for (let ei = 0; ei < endpoints.length; ei++) {
     const endpoint = endpoints[ei];
     const hasFallbackEndpoint = ei + 1 < endpoints.length;
 
-    const candidates = [];
-    if (selected && selected !== 'auto') {
-      candidates.push(selected);
+    let uniqueModels;
+    if (!isAuto) {
+      uniqueModels = [selected];
     } else if (endpoint === 'aistudio') {
       const discovered = await getValidGeminiModelsFromAPI(apiKey);
-      if (discovered.length > 0) {
-        const discoveredSet = new Set(discovered);
-        const preferredFallbacks = GEMINI_FALLBACK_MODELS.filter((m) => discoveredSet.has(m));
-        const otherFlash = discovered.filter((m) => m.includes('flash') && !m.includes('lite'));
-        candidates.push(...preferredFallbacks, ...otherFlash);
-      }
-      candidates.push(...GEMINI_FALLBACK_MODELS);
+      const workingModel = geminiWorkingModelCache.get(apiKey);
+      const combined = [...new Set([
+        ...(workingModel ? [workingModel] : []),
+        ...discovered,
+        ...GEMINI_FALLBACK_MODELS,
+      ])];
+      const now = Date.now();
+      const ready = combined.filter((m) => (geminiRateLimitedUntil.get(`${apiKey}:${m}`) || 0) <= now);
+      const cooled = combined.filter((m) => (geminiRateLimitedUntil.get(`${apiKey}:${m}`) || 0) > now);
+      uniqueModels = [...ready, ...cooled].slice(0, 6);
     } else {
-      candidates.push(...GEMINI_FALLBACK_MODELS.filter((m) => !m.endsWith('-latest')));
+      uniqueModels = [...new Set(GEMINI_FALLBACK_MODELS.filter((m) => !m.endsWith('-latest')))].slice(0, 6);
     }
-    const uniqueModels = [...new Set(candidates)].slice(0, 3);
 
     let endpointRejected = false;
     for (const model of uniqueModels) {
+      const isGemma = model.toLowerCase().startsWith('gemma');
+      let body;
+      if (isGemma) {
+        const gemmaContents = baseContents.map((c, idx) =>
+          idx === 0 && promptData.systemPrompt
+            ? { role: c.role, parts: [{ text: `[System Instructions]\n${promptData.systemPrompt}\n\n${c.parts[0].text}` }] }
+            : c,
+        );
+        body = {
+          contents: gemmaContents,
+          generationConfig: {
+            temperature: Number(config.temperature) || 0.8,
+            maxOutputTokens: 2048,
+          },
+        };
+      } else {
+        body = {
+          systemInstruction: { parts: [{ text: promptData.systemPrompt }] },
+          contents: baseContents,
+          generationConfig: {
+            temperature: Number(config.temperature) || 0.8,
+            maxOutputTokens: 2048,
+          },
+        };
+      }
+
       const url = buildGeminiEndpointUrl(model, endpoint);
       const res = await fetchWithTimeout(
         url,
@@ -213,6 +288,8 @@ async function callGemini(promptData, config) {
           : '';
         if (text) {
           geminiEndpointCache.set(apiKey, endpoint);
+          geminiWorkingModelCache.set(apiKey, model);
+          geminiRateLimitedUntil.delete(`${apiKey}:${model}`);
           return text;
         }
         lastErr = new Error(`Model ${model} returned empty content.`);
@@ -223,6 +300,8 @@ async function callGemini(promptData, config) {
       lastErr = new Error(msg);
 
       if (res.status === 429) {
+        geminiRateLimitedUntil.set(`${apiKey}:${model}`, Date.now() + GEMINI_429_COOLDOWN_MS);
+        if (isAuto) continue;
         throw lastErr;
       }
       if (res.status === 401 || res.status === 403) {
@@ -487,8 +566,21 @@ export async function testAIConnection(config = state.engineConfig) {
         if (res.ok) {
           geminiEndpointCache.set(key, 'aistudio');
           const data = await res.json();
-          const count = Array.isArray(data.models) ? data.models.length : 0;
-          return { ok: true, message: `Gemini OK (${count} models)` };
+          const rawModels = Array.isArray(data.models) ? data.models : [];
+          const ranked = rankGeminiModels(
+            rawModels
+              .filter((m) => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
+              .map((m) => String(m.name || '').replace(/^models\//, '')),
+          );
+          if (ranked.length) {
+            geminiModelsCache.set(key, { models: ranked, fetchedAt: Date.now() });
+          }
+          const count = rawModels.length;
+          return {
+            ok: true,
+            message: ranked.length ? `Gemini OK (${ranked.length} models · ${ranked[0]})` : `Gemini OK (${count} models)`,
+            models: ranked,
+          };
         }
         const aiStudioErr = await readErrorMessage(res);
         if (key.startsWith('AQ.')) {

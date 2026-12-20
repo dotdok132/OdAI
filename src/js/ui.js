@@ -811,6 +811,30 @@ export function updateUIState() {
   if (elements.eraseBtn) elements.eraseBtn.disabled = busy || state.history.length === 0;
 }
 
+export function populateGeminiModelOptions(models = []) {
+  const select = elements.geminiModelSelect;
+  if (!select || !Array.isArray(models) || !models.length) return;
+  const previous = select.value || state.engineConfig.geminiModel || 'auto';
+  select.textContent = '';
+
+  const autoOpt = document.createElement('option');
+  autoOpt.value = 'auto';
+  autoOpt.textContent = t(state.language, 'geminiAutoOption');
+  select.appendChild(autoOpt);
+
+  const unique = [...new Set(models.map((m) => String(m || '').trim()).filter(Boolean))];
+  if (previous !== 'auto' && !unique.includes(previous)) {
+    unique.unshift(previous);
+  }
+  for (const name of unique) {
+    const opt = document.createElement('option');
+    opt.value = name;
+    opt.textContent = name;
+    select.appendChild(opt);
+  }
+  select.value = previous;
+}
+
 export function syncSettingsFormFromState() {
   const cfg = state.engineConfig;
   if (elements.languageSelect) elements.languageSelect.value = state.language;
