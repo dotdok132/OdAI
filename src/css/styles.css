@@ -854,6 +854,11 @@ a {
   gap: 0.35rem;
 }
 
+.drawer-divider {
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--border-subtle);
+}
+
 .inventory-item {
   display: flex;
   align-items: center;
@@ -1041,21 +1046,23 @@ a {
 }
 
 .chat-bubble.ai-bubble {
-  background: transparent;
-  border: none;
-  border-radius: 0;
-  padding: 0.2rem 0 0.25rem;
-  font-family: var(--font-story);
-  font-size: 1.03rem;
-  line-height: 1.72;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 4px 16px 16px 16px;
+  padding: 0.78rem 1rem;
+  font-family: var(--font-ui);
+  font-size: 0.96rem;
+  line-height: 1.62;
 }
 
 .chat-bubble.user-bubble {
   background: var(--bg-card);
   border: 1px solid var(--border-subtle);
-  border-radius: 14px 14px 4px 14px;
+  border-radius: 16px 4px 16px 16px;
+  padding: 0.72rem 0.96rem;
   font-family: var(--font-ui);
-  font-size: 0.94rem;
+  font-size: 0.95rem;
+  line-height: 1.58;
 }
 
 .chat-bubble.system-bubble {
@@ -1076,11 +1083,17 @@ a {
 }
 
 .chat-bubble em {
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+.chat-bubble.user-bubble em {
   color: var(--text-secondary);
 }
 
 .chat-bubble strong {
   color: var(--text-primary);
+  font-weight: 600;
 }
 
 .chat-bubble code {
@@ -1155,6 +1168,23 @@ a {
 .bubble-action-btn:disabled {
   opacity: 0.4;
   cursor: not-allowed;
+}
+
+.bubble-action-btn.pinned {
+  color: var(--accent-secondary);
+}
+
+.chat-bubble.pinned-msg {
+  border-color: var(--border-focus);
+}
+
+.pinned-item-text {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  line-height: 1.38;
+  font-size: 0.8rem;
 }
 
 .swipe-controls {

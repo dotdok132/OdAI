@@ -1,12 +1,21 @@
 /**
- * OdAI State & Persistence Layer (zero global window leaks, safe storage helpers).
+ * OdAI State & Persistence Layer (Character.AI / Chai roleplay state).
  */
-import { SCENARIOS } from './config.js';
-import { normalizeChatSession } from './security.js';
+import { STARTER_CHARACTERS, RP_STYLE_PRESETS } from './config.js';
+import { interpolateRoleplayTemplate } from './prompts.js';
+import { normalizeChatSession, normalizeUserPersona } from './security.js';
 
 const STORAGE_KEY = 'odai_state_v2';
 const LEGACY_STORAGE_KEYS = ['odai_game_state', 'odai_state'];
 const ALLOWED_PROVIDERS = new Set(['gemini', 'openrouter', 'g4f', 'openai', 'groq', 'anthropic']);
+
+const LEGACY_PRESET_MAP = {
+  classic: 'natural',
+  concise: 'chai',
+  strict: 'dark',
+  chaotic: 'playful',
+  noir: 'cinematic',
+};
 
 export function safeGetStorage(key, fallback = null) {
   try {
@@ -36,6 +45,12 @@ function clampNumber(val, min, max, fallback) {
   return Math.max(min, Math.min(max, num));
 }
 
+function mapLegacyPreset(preset) {
+  if (!preset || typeof preset !== 'string') return 'natural';
+  if (Object.prototype.hasOwnProperty.call(RP_STYLE_PRESETS, preset)) return preset;
+  return LEGACY_PRESET_MAP[preset] || 'natural';
+}
+
 export const DEFAULT_ENGINE_CONFIG = {
   mode: 'gemini',
   geminiKey: '',
@@ -50,21 +65,24 @@ export const DEFAULT_ENGINE_CONFIG = {
   groqModel: 'llama-3.3-70b-versatile',
   anthropicKey: '',
   anthropicModel: 'claude-3-5-sonnet-20241022',
-  temperature: 0.8,
-  contextLength: 10,
+  temperature: 0.85,
+  contextLength: 12,
 };
 
 export const state = {
   chats: [],
   activeChatId: null,
-  currentScenarioKey: 'fantasy',
+  currentScenarioKey: 'kira',
+  tagline: '',
+  greeting: '',
   history: [],
-  inventory: [],
   memory: '',
   authorNote: '',
-  realismMode: true,
-  casualMode: false,
-  behaviorPreset: 'classic',
+  userPersona: {
+    name: '',
+    description: '',
+  },
+  behaviorPreset: 'natural',
   language: 'en',
   theme: 'dark',
   customColors: {
@@ -81,19 +99,25 @@ export function getActiveChat() {
   return state.chats.find((c) => c.id === state.activeChatId) || null;
 }
 
+export function getEffectiveUserName() {
+  return state.userPersona.name.trim() || (state.language === 'ru' ? 'Ты' : state.language === 'uk' ? 'Ти' : state.language === 'es' ? 'Tú' : 'You');
+}
+
 export function syncActiveChatToState() {
   const chat = getActiveChat();
   if (!chat) {
     state.history = [];
-    state.inventory = [];
     state.memory = '';
     state.authorNote = '';
-    state.currentScenarioKey = 'fantasy';
+    state.tagline = '';
+    state.greeting = '';
+    state.currentScenarioKey = 'kira';
     return;
   }
-  state.currentScenarioKey = chat.scenarioKey || 'fantasy';
+  state.currentScenarioKey = chat.scenarioKey || 'kira';
+  state.tagline = typeof chat.tagline === 'string' ? chat.tagline : '';
+  state.greeting = typeof chat.greeting === 'string' ? chat.greeting : '';
   state.history = Array.isArray(chat.history) ? chat.history : [];
-  state.inventory = Array.isArray(chat.inventory) ? chat.inventory : [];
   state.memory = typeof chat.memory === 'string' ? chat.memory : '';
   state.authorNote = typeof chat.authorNote === 'string' ? chat.authorNote : '';
 }
@@ -102,8 +126,9 @@ export function persistActiveChat() {
   const chat = getActiveChat();
   if (!chat) return;
   chat.scenarioKey = state.currentScenarioKey;
+  chat.tagline = state.tagline;
+  chat.greeting = state.greeting;
   chat.history = state.history;
-  chat.inventory = state.inventory;
   chat.memory = state.memory;
   chat.authorNote = state.authorNote;
   chat.updatedAt = Date.now();
@@ -112,32 +137,38 @@ export function persistActiveChat() {
 
 export function createChatSession({
   title,
-  scenarioKey = 'fantasy',
+  tagline = '',
+  scenarioKey = 'custom',
   greeting = '',
-  inventory = [],
   memory = '',
   authorNote = '',
   avatarUrl = '',
 }) {
   const id = generateId('chat');
-  const history = greeting
+  const charName = title || 'Character';
+  const renderedGreeting = greeting
+    ? interpolateRoleplayTemplate(greeting, charName, state.userPersona.name.trim())
+    : '';
+  const history = renderedGreeting
     ? [{
         id: generateId('msg'),
         type: 'ai',
-        text: greeting,
-        swipes: [greeting],
+        text: renderedGreeting,
+        swipes: [renderedGreeting],
         swipeIndex: 0,
+        pinned: false,
         timestamp: Date.now(),
       }]
     : [];
 
   const session = normalizeChatSession({
     id,
-    title: title || 'New Story',
+    title: charName,
+    tagline,
+    greeting: greeting || renderedGreeting,
     scenarioKey,
     avatarUrl,
     history,
-    inventory,
     memory,
     authorNote,
     updatedAt: Date.now(),
@@ -150,17 +181,38 @@ export function createChatSession({
   return session;
 }
 
-export function createScenarioChat(scenarioKey, lang = state.language) {
-  const scen = SCENARIOS[scenarioKey] || SCENARIOS.fantasy;
+export function createStarterCharacterChat(charKey, lang = state.language) {
+  const char = STARTER_CHARACTERS[charKey] || STARTER_CHARACTERS.kira;
   const pick = (obj) => obj[lang] || obj.en;
   return createChatSession({
-    title: pick(scen.title),
-    scenarioKey,
-    greeting: pick(scen.intro),
-    inventory: [...pick(scen.inventory)],
-    memory: pick(scen.memory),
-    authorNote: pick(scen.authorNote),
+    title: pick(char.name),
+    tagline: pick(char.tagline),
+    scenarioKey: charKey,
+    greeting: pick(char.greeting),
+    memory: pick(char.persona),
+    authorNote: pick(char.styleNote),
   });
+}
+
+export function resetActiveChat() {
+  const chat = getActiveChat();
+  if (!chat) return;
+  const rawGreeting = state.greeting || chat.greeting || '';
+  const rendered = rawGreeting
+    ? interpolateRoleplayTemplate(rawGreeting, chat.title, state.userPersona.name.trim())
+    : '';
+  state.history = rendered
+    ? [{
+        id: generateId('msg'),
+        type: 'ai',
+        text: rendered,
+        swipes: [rendered],
+        swipeIndex: 0,
+        pinned: false,
+        timestamp: Date.now(),
+      }]
+    : [];
+  persistActiveChat();
 }
 
 export function deleteChatSession(chatId) {
@@ -186,8 +238,7 @@ export function saveStateToStorage() {
   const payload = {
     chats: state.chats,
     activeChatId: state.activeChatId,
-    realismMode: state.realismMode,
-    casualMode: state.casualMode,
+    userPersona: state.userPersona,
     behaviorPreset: state.behaviorPreset,
     language: state.language,
     theme: state.theme,
@@ -210,10 +261,12 @@ function hydrateFromObject(parsed) {
     state.activeChatId = state.chats[0]?.id || null;
   }
 
-  if (typeof parsed.realismMode === 'boolean') state.realismMode = parsed.realismMode;
-  if (typeof parsed.casualMode === 'boolean') state.casualMode = parsed.casualMode;
+  if (parsed.userPersona) {
+    state.userPersona = normalizeUserPersona(parsed.userPersona);
+  }
+
   if (typeof parsed.behaviorPreset === 'string' && parsed.behaviorPreset) {
-    state.behaviorPreset = parsed.behaviorPreset;
+    state.behaviorPreset = mapLegacyPreset(parsed.behaviorPreset);
   }
   if (typeof parsed.language === 'string' && ['en', 'ru', 'uk', 'es'].includes(parsed.language)) {
     state.language = parsed.language;
@@ -232,8 +285,8 @@ function hydrateFromObject(parsed) {
       ...DEFAULT_ENGINE_CONFIG,
       ...incoming,
       mode,
-      temperature: clampNumber(incoming.temperature, 0.1, 1.5, 0.8),
-      contextLength: Math.round(clampNumber(incoming.contextLength, 4, 25, 10)),
+      temperature: clampNumber(incoming.temperature, 0.1, 1.5, 0.85),
+      contextLength: Math.round(clampNumber(incoming.contextLength, 4, 25, 12)),
     };
   }
 
@@ -259,7 +312,6 @@ export function loadStateFromStorage() {
     }
   }
 
-  // Fallback legacy preference keys only when migrating from pre-v2 state
   if (!hasModernState) {
     const savedLang = safeGetStorage('odai_language');
     if (savedLang && ['en', 'ru', 'uk', 'es'].includes(savedLang)) {
@@ -267,7 +319,7 @@ export function loadStateFromStorage() {
     }
     const savedPreset = safeGetStorage('odai_behavior_preset');
     if (savedPreset) {
-      state.behaviorPreset = savedPreset;
+      state.behaviorPreset = mapLegacyPreset(savedPreset);
     }
     const savedTheme = safeGetStorage('odai_theme');
     if (savedTheme) {
@@ -276,7 +328,7 @@ export function loadStateFromStorage() {
   }
 
   if (!state.chats.length) {
-    createScenarioChat('fantasy', state.language);
+    createStarterCharacterChat('kira', state.language);
   } else {
     syncActiveChatToState();
   }

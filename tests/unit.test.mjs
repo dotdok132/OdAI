@@ -1,8 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { I18N, SCENARIOS } from '../src/js/config.js';
+import { I18N, RP_STYLE_PRESETS, STARTER_CHARACTERS } from '../src/js/config.js';
 import { escapeHTML, sanitizeImageUrl, validateBackupPayload } from '../src/js/security.js';
-import { constructAIPrompt, parseItemsFromAIText, sanitizeAIResponseText } from '../src/js/prompts.js';
+import {
+  constructRoleplayPrompt,
+  interpolateRoleplayTemplate,
+  sanitizeAIResponseText,
+} from '../src/js/prompts.js';
 import {
   buildGeminiEndpointUrl,
   clearGeminiEndpointCache,
@@ -27,13 +31,22 @@ test('I18N: all 4 languages share identical key sets with no missing translation
   }
 });
 
-test('I18N & SCENARIOS: zero leftover D&D / d20 references and typos fixed', () => {
-  const serialized = JSON.stringify({ I18N, SCENARIOS });
-  assert.doesNotMatch(serialized, /dndMode|dndPlayerHp|dndAttackBtn|dndHealBtn|D&D 5e|roll-d20/i);
-  assert.equal(SCENARIOS.zombie.intro.es.includes('силиaron'), false);
-  assert.ok(SCENARIOS.zombie.intro.es.includes('silenciaron'));
+test('I18N & STARTER_CHARACTERS: zero quest/D&D clutter and 4 localized characters present', () => {
+  const serialized = JSON.stringify({ I18N, STARTER_CHARACTERS, RP_STYLE_PRESETS });
+  assert.doesNotMatch(serialized, /dndMode|dndPlayerHp|dndAttackBtn|dndHealBtn|D&D 5e|roll-d20|realismGuard|inventoryTitle/i);
   assert.equal(I18N.uk.importBackup, 'Імпорт Бекапу');
-  assert.equal(I18N.uk.scenZombieTitle, 'Зомбі Апокаліпсис');
+  assert.equal(I18N.ru.settingsTitle, 'Настройки ИИ и Подключения');
+
+  for (const key of ['kira', 'lyra', 'marcus', 'mila']) {
+    const ch = STARTER_CHARACTERS[key];
+    assert.ok(ch, `Missing starter character: ${key}`);
+    for (const lang of ['en', 'ru', 'uk', 'es']) {
+      assert.ok(ch.name[lang], `Missing name.${lang} for ${key}`);
+      assert.ok(ch.tagline[lang], `Missing tagline.${lang} for ${key}`);
+      assert.ok(ch.greeting[lang].includes('{{user}}'), `Greeting.${lang} for ${key} should address {{user}}`);
+      assert.ok(ch.persona[lang], `Missing persona.${lang} for ${key}`);
+    }
+  }
 });
 
 test('escapeHTML escapes dangerous characters', () => {
@@ -57,100 +70,105 @@ test('sanitizeImageUrl blocks javascript/XSS payloads and allows safe URLs', () 
   assert.equal(sanitizeImageUrl('data:image/svg+xml;base64,PHN2Zz4='), '');
 });
 
-test('validateBackupPayload normalizes chats and strips unsafe avatarUrl & dice entries', () => {
+test('validateBackupPayload normalizes chats, pinned flags, userPersona, and strips unsafe avatarUrl & dice entries', () => {
   const result = validateBackupPayload({
     language: 'ru',
+    userPersona: { name: 'Alex', description: 'Quiet traveler' },
     chats: [
       {
         id: 'c1',
-        title: 'Test',
+        title: 'Kira',
+        tagline: 'Netrunner',
         avatarUrl: 'x" onerror="window.__xss=1',
         history: [
           { type: 'dice', text: 'd20: 15' },
-          { sender: 'ai', text: 'Hello traveler' },
+          { sender: 'ai', text: 'Hello traveler', pinned: true },
           { type: 'user', text: 'Hi!' },
         ],
-        systemPrompt: 'Legacy memory',
+        systemPrompt: 'Legacy persona',
         created: 123456,
       },
     ],
   });
   assert.equal(result.valid, true);
+  assert.deepEqual(result.userPersona, { name: 'Alex', description: 'Quiet traveler' });
   assert.equal(result.chats.length, 1);
   assert.equal(result.chats[0].avatarUrl, '');
-  assert.equal(result.chats[0].memory, 'Legacy memory');
+  assert.equal(result.chats[0].tagline, 'Netrunner');
+  assert.equal(result.chats[0].memory, 'Legacy persona');
   assert.equal(result.chats[0].updatedAt, 123456);
   assert.equal(result.chats[0].history.length, 2);
   assert.equal(result.chats[0].history[0].type, 'ai');
+  assert.equal(result.chats[0].history[0].pinned, true);
   assert.deepEqual(result.chats[0].history[0].swipes, ['Hello traveler']);
 
   assert.equal(validateBackupPayload(null).valid, false);
   assert.equal(validateBackupPayload({ foo: 'bar' }).valid, false);
 });
 
-test('constructAIPrompt honors contextLength and contains zero D&D/d20 rules across languages', () => {
+test('interpolateRoleplayTemplate replaces {{char}} and {{user}} case-insensitively', () => {
+  assert.equal(
+    interpolateRoleplayTemplate('{{CHAR}} smiles at {{user}}.', 'Kira', 'Alex'),
+    'Kira smiles at Alex.',
+  );
+});
+
+test('constructRoleplayPrompt builds 1-on-1 character prompt with user persona, pinned memories, and RP rules', () => {
   const history = Array.from({ length: 20 }, (_, i) => ({
     type: i % 2 === 0 ? 'user' : 'ai',
     text: `Message ${i}`,
   }));
   for (const lang of ['en', 'ru', 'uk', 'es']) {
-    const prompt = constructAIPrompt({
+    const prompt = constructRoleplayPrompt({
       history,
-      scenarioKey: 'fantasy',
-      memory: 'Hero is brave',
-      authorNote: 'Keep it crisp',
-      inventory: ['Lantern'],
-      behaviorPreset: 'concise',
-      casualMode: false,
+      charName: 'Kira',
+      tagline: 'Netrunner',
+      memory: 'Sarcastic hacker who trusts {{user}}.',
+      authorNote: 'Keep banter crisp.',
+      userPersona: { name: 'Alex', description: 'Freelance courier.' },
+      pinnedMessages: ['Alex promised to split the payout.'],
+      behaviorPreset: 'chai',
       lang,
       contextLength: 6,
     });
     assert.equal(prompt.messages.length, 6);
     assert.equal(prompt.messages[0].content, 'Message 14');
-    assert.doesNotMatch(prompt.systemPrompt, /d20|D&D|AC\b|HP\b/i);
+    assert.ok(prompt.systemPrompt.includes('Kira'));
+    assert.ok(prompt.systemPrompt.includes('Alex'));
+    assert.ok(prompt.systemPrompt.includes('Freelance courier.'));
+    assert.ok(prompt.systemPrompt.includes('Alex promised to split the payout.'));
+    assert.doesNotMatch(prompt.systemPrompt, /\{\{user\}\}|\{\{char\}\}/i);
+    assert.doesNotMatch(prompt.systemPrompt, /d20|D&D|inventory/i);
   }
 });
 
 test('sanitizeAIResponseText strips thinking blocks without chopping trailing parentheses', () => {
-  const raw = '<think>Internal reasoning here</think>\nThe door swings open (slowly creaking on rusted hinges)';
+  const raw = '<think>Internal reasoning here</think>\n*She leans closer (smiling softly)* "Hey."';
   assert.equal(
     sanitizeAIResponseText(raw),
-    'The door swings open (slowly creaking on rusted hinges)',
+    '*She leans closer (smiling softly)* "Hey."',
   );
   assert.equal(
-    sanitizeAIResponseText('<thought>hidden</thought>Sure! Here is the scene: Night falls.'),
-    'Night falls.',
+    sanitizeAIResponseText('<thought>hidden</thought>Sure! Here is the scene: "Late again."'),
+    '"Late again."',
   );
-});
-
-test('parseItemsFromAIText extracts real items and ignores "вы находитесь" false positives', () => {
-  assert.deepEqual(parseItemsFromAIText('Вы находитесь в старой таверне.', 'ru'), []);
-  assert.deepEqual(parseItemsFromAIText('Вы нашли «Серебряный ключ» на столе.', 'ru'), ['Серебряный ключ']);
-  assert.deepEqual(parseItemsFromAIText('You found a Brass Compass in the drawer.', 'en'), ['Brass Compass']);
-  assert.deepEqual(parseItemsFromAIText('Ви знайшли «Старий амулет».', 'uk'), ['Старий амулет']);
-  assert.deepEqual(parseItemsFromAIText('Has encontrado una Llave oxidada.', 'es'), ['Llave oxidada']);
 });
 
 test('normalizeConversationMessages enforces role alternation and handles assistant-first / empty history', () => {
-  // Empty history fallback
   assert.deepEqual(normalizeConversationMessages([]), [
     { role: 'user', content: '(Start the story.)' },
   ]);
-
-  // Assistant-first greeting with Gemini model role and requireFirstUser / requireLastUser
   assert.deepEqual(
     normalizeConversationMessages(
-      [{ role: 'assistant', content: 'Welcome traveler.' }],
+      [{ role: 'assistant', content: 'Welcome.' }],
       { assistantRole: 'model', requireFirstUser: true, requireLastUser: true },
     ),
     [
       { role: 'user', content: '(Start the story.)' },
-      { role: 'model', content: 'Welcome traveler.' },
+      { role: 'model', content: 'Welcome.' },
       { role: 'user', content: '(Continue.)' },
     ],
   );
-
-  // Merge consecutive user and consecutive assistant turns, prefix system messages
   assert.deepEqual(
     normalizeConversationMessages(
       [
@@ -166,18 +184,6 @@ test('normalizeConversationMessages enforces role alternation and handles assist
       { role: 'assistant', content: 'Reply A\n\nReply B' },
     ],
   );
-});
-
-test('constructAIPrompt omits both casual and realism lines when both flags are false', () => {
-  const prompt = constructAIPrompt({
-    history: [{ type: 'user', text: 'Hello' }],
-    scenarioKey: 'fantasy',
-    casualMode: false,
-    realismMode: false,
-    lang: 'en',
-  });
-  assert.doesNotMatch(prompt.systemPrompt, /Casual mode:/);
-  assert.doesNotMatch(prompt.systemPrompt, /Realism mode:/);
 });
 
 test('buildGeminiEndpointUrl formats AI Studio and Vertex AI Express URLs', () => {
@@ -304,7 +310,6 @@ test('generateStoryReply in Gemini auto mode falls back on 429, caches working m
     assert.equal('systemInstruction' in gemmaCall.body, false, 'Gemma requests must omit systemInstruction');
     assert.ok(gemmaCall.body.contents[0].parts[0].text.includes('[System Instructions]'));
 
-    // Second call should go directly to cached working model without refetching /models or retrying 429 model
     calls.length = 0;
     const second = await generateStoryReply(history);
     assert.equal(second, 'Hello from Gemma!');

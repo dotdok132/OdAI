@@ -46,7 +46,6 @@ try {
     pageErrors.push(String(err));
   });
 
-  // Track mocked Gemini API calls
   const geminiRequests = [];
   let geminiReplyCounter = 0;
 
@@ -59,7 +58,7 @@ try {
         contentType: 'application/json',
         body: JSON.stringify({
           models: [
-            { name: 'models/gemini-2.5-flash', supportedGenerationMethods: ['generateContent'] },
+            { name: 'models/gemini-3.8-flash', supportedGenerationMethods: ['generateContent'] },
           ],
         }),
       });
@@ -79,15 +78,15 @@ try {
     }
 
     geminiReplyCounter += 1;
-    const isCreator = postData?.systemInstruction?.parts?.[0]?.text?.includes('worldbuilder');
+    const isCreator = postData?.systemInstruction?.parts?.[0]?.text?.includes('Character.AI style');
     const text = isCreator
       ? JSON.stringify({
-          greeting: 'Geralt looks up from his mug of ale and nods slowly.',
-          memory: 'Witcher Geralt of Rivia in a snowy tavern.',
-          authorNote: 'Dry, terse witcher voice.',
-          inventory: ['Silver Sword', 'Swallow Potion'],
+          tagline: 'Monster hunter from Rivia',
+          greeting: '*Geralt looks up from his ale and nods slowly.* "Didn\'t expect company, {{user}}."',
+          memory: 'Dry, terse witcher with golden eyes.',
+          authorNote: 'Grounded, laconic voice.',
         })
-      : `Reply #${geminiReplyCounter}: *A cold breeze sweeps past.* <img src=x onerror="window.__xss=1"> **Bold move.**`;
+      : `Reply #${geminiReplyCounter}: *She tilts her head with a smirk.* <img src=x onerror="window.__xss=1"> "Bold move."`;
 
     await route.fulfill({
       status: 200,
@@ -98,18 +97,18 @@ try {
     });
   });
 
-  // 1. Boot check & zero D&D elements
+  // 1. Boot check: zero D&D / quest clutter, clean SVG icons
   await page.goto(BASE_URL, { waitUntil: 'networkidle' });
   await page.waitForSelector('#view-chat-list.active');
 
-  const dndCount = await page.locator('#dnd-hud-bar, #dropdown-dnd-toggle, #roll-d20-btn, #dice-overlay-modal').count();
-  assert.equal(dndCount, 0, 'No D&D or d20 elements should exist in DOM');
+  const removedCount = await page.locator('#dnd-hud-bar, #dropdown-dnd-toggle, #roll-d20-btn, #inventory-list, #dropdown-realism-toggle').count();
+  assert.equal(removedCount, 0, 'No D&D, inventory, or realism guard elements should exist in DOM');
 
   const iconChecks = await page.evaluate(() => {
     return [...document.querySelectorAll('#view-chat-list svg.icon')].map((svg) => {
       const rect = svg.getBoundingClientRect();
       const cs = getComputedStyle(svg);
-      return { w: rect.width, h: rect.height, stroke: cs.stroke, fill: cs.fill };
+      return { w: rect.width, h: rect.height, stroke: cs.stroke };
     });
   });
   assert.ok(iconChecks.length >= 2, 'Expected visible SVG icons on chat list');
@@ -118,7 +117,7 @@ try {
     assert.notEqual(ic.stroke, 'none', `Icon missing stroke: ${JSON.stringify(ic)}`);
   }
 
-  // 2. Scenario modal creates EXACTLY 1 new chat (and lower controls are not crushed)
+  // 2. Starter character modal creates EXACTLY 1 new chat (and lower controls are not clipped)
   const initialChatCount = await page.locator('#main-chats-list .chat-card-item').count();
   await page.click('#fab-new-chat-btn');
   await page.waitForSelector('#scenario-modal.show');
@@ -126,19 +125,19 @@ try {
   const caiFileBtnBox = await page.locator('#cai-file-btn').boundingBox();
   assert.ok(creatorBtnBox && creatorBtnBox.height >= 34, `#ai-creator-submit-btn clipped: ${creatorBtnBox?.height}`);
   assert.ok(caiFileBtnBox && caiFileBtnBox.height >= 34, `#cai-file-btn clipped: ${caiFileBtnBox?.height}`);
-  await page.click('.scenario-card[data-scenario="cyberpunk"]');
+  await page.click('.scenario-card[data-scenario="lyra"]');
   await page.waitForSelector('#view-chat.active');
+  assert.equal((await page.locator('#header-character-name').textContent())?.trim(), 'Lyra');
 
   await page.click('#back-to-list-btn');
   await page.waitForSelector('#view-chat-list.active');
-  const afterScenarioCount = await page.locator('#main-chats-list .chat-card-item').count();
-  assert.equal(afterScenarioCount, initialChatCount + 1, 'Clicking scenario card must create exactly 1 chat');
+  const afterStarterCount = await page.locator('#main-chats-list .chat-card-item').count();
+  assert.equal(afterStarterCount, initialChatCount + 1, 'Clicking starter character must create exactly 1 chat');
 
-  // 3. Settings: accordions, language, theme, sliders, test connection
+  // 3. Settings: accordions geometry, AQ. key test connection, language, theme, sliders
   await page.click('#main-settings-btn');
   await page.waitForSelector('#settings-modal.show');
 
-  // Accordions start collapsed and toggle cleanly
   const firstAccordionContent = page.locator('.settings-accordion-item').first().locator('.settings-accordion-content');
   assert.equal(await firstAccordionContent.isVisible(), false, 'Settings accordion should start collapsed');
   await page.locator('.settings-accordion-header').first().click();
@@ -146,43 +145,33 @@ try {
   await page.locator('.settings-accordion-header').nth(1).click();
   await page.locator('.settings-accordion-header').nth(2).click();
 
-  // Verify no flex-column crushing in settings accordions
   const genAccHeights = await page.locator('.settings-accordion-item').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height));
-  for (const h of genAccHeights) {
-    assert.ok(h >= 44, `Settings accordion item crushed: ${h}`);
-  }
+  for (const h of genAccHeights) assert.ok(h >= 44, `Settings accordion item crushed: ${h}`);
   const provAccHeights = await page.locator('.accordion-item').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height));
-  for (const h of provAccHeights) {
-    assert.ok(h >= 44, `Provider accordion item crushed: ${h}`);
-  }
+  for (const h of provAccHeights) assert.ok(h >= 44, `Provider accordion item crushed: ${h}`);
   const activeAccBox = await page.locator('.accordion-item.active').boundingBox();
   const gemKeyBox = await page.locator('#gemini-key-input').boundingBox();
   assert.ok(activeAccBox && activeAccBox.height >= 180, `Active provider accordion too short: ${activeAccBox?.height}`);
   assert.ok(gemKeyBox && gemKeyBox.y + gemKeyBox.height <= activeAccBox.y + activeAccBox.height + 1, 'Gemini key input clipped inside accordion');
   const isScrollable = await page.locator('.settings-list-container').evaluate((el) => el.scrollHeight > el.clientHeight);
   assert.equal(isScrollable, true, 'Settings container must be scrollable when accordions are expanded');
-  await page.locator('#test-connection-btn').scrollIntoViewIfNeeded();
 
-  // Fill Gemini key & test connection (using new AQ. key format)
   await page.locator('#gemini-key-input').scrollIntoViewIfNeeded();
   await page.fill('#gemini-key-input', 'AQ.AbTestKey123');
   await page.locator('#test-connection-btn').scrollIntoViewIfNeeded();
   await page.click('#test-connection-btn');
   await page.waitForFunction(() => document.getElementById('connection-status-badge')?.textContent?.includes('Gemini OK'));
 
-  // Change temperature and context depth
   await page.fill('#temp-slider', '1.15');
   await page.dispatchEvent('#temp-slider', 'input');
   await page.fill('#context-slider', '16');
   await page.dispatchEvent('#context-slider', 'input');
 
-  // Switch theme to light & verify variable updated (theme accordion is already expanded above)
   await page.locator('#theme-select').scrollIntoViewIfNeeded();
   await page.selectOption('#theme-select', 'light');
   const lightBg = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--bg-primary').trim());
   assert.equal(lightBg, '#f6f1e7', 'Light theme should update --bg-primary');
 
-  // Switch language to Russian and verify real translation
   await page.selectOption('#language-select', 'ru');
   const ruTitle = await page.locator('#settings-modal-title').textContent();
   assert.equal(ruTitle?.trim(), 'Настройки ИИ и Подключения', 'Russian i18n title must match exactly');
@@ -190,7 +179,6 @@ try {
   await page.click('#save-settings-btn');
   await page.waitForSelector('#settings-modal', { state: 'hidden' });
 
-  // Reload & verify temperature, contextLength, language, and theme persisted
   await page.reload({ waitUntil: 'networkidle' });
   await page.click('#main-settings-btn');
   await page.waitForSelector('#settings-modal.show');
@@ -201,7 +189,7 @@ try {
   await page.click('#close-settings-modal');
   await page.waitForSelector('#settings-modal', { state: 'hidden' });
 
-  // 4. Send message, verify Markdown & XSS safety (plus chat dropdown item heights)
+  // 4. Open chat, check dropdown menu, configure User Persona, send *action* + XSS test
   await page.locator('#main-chats-list .chat-card-item').first().click();
   await page.waitForSelector('#view-chat.active');
   await page.click('#chat-menu-btn');
@@ -210,35 +198,50 @@ try {
     els.filter((el) => getComputedStyle(el).display !== 'none').map((el) => el.getBoundingClientRect().height),
   );
   assert.ok(dropdownHeights.length >= 4, 'Expected visible dropdown items');
-  for (const h of dropdownHeights) {
-    assert.ok(h >= 34, `Dropdown item clipped/too short: ${h}`);
-  }
-  await page.keyboard.press('Escape');
-  await page.fill('#prompt-input', 'I look around the neon alley.');
+  for (const h of dropdownHeights) assert.ok(h >= 34, `Dropdown item clipped: ${h}`);
+
+  // Open My Persona section in drawer and save persona
+  await page.click('#dropdown-persona-btn');
+  await page.waitForSelector('#sidebar-drawer:not(.collapsed)');
+  await page.fill('#persona-name-input', 'Sam');
+  await page.fill('#persona-bio-input', 'Quiet midnight traveler.');
+  await page.click('#close-drawer-btn');
+
+  // Pin the greeting message and send a user message with *italics* and XSS
+  await page.locator('.chat-row').first().locator('.bubble-action-btn').nth(1).click();
+  await page.fill('#prompt-input', '*Sits down.* <img src=x onerror="window.__xss=1"> "Hey!"');
   await page.click('#send-btn');
 
   await page.waitForFunction(() => document.querySelectorAll('.ai-bubble').length >= 2);
-  // Click bubble to skip typewriter and finish markdown render
   await page.locator('.ai-bubble').last().click();
-  await page.waitForFunction(() => document.querySelector('.ai-bubble:last-of-type strong') || [...document.querySelectorAll('.ai-bubble')].at(-1)?.querySelector('strong'));
+  await page.waitForFunction(() => [...document.querySelectorAll('.ai-bubble')].at(-1)?.querySelector('em'));
 
+  const userHasItalic = await page.evaluate(() => Boolean(document.querySelector('.user-bubble em')));
+  assert.equal(userHasItalic, true, 'User *actions* must render in italics');
   const xssTriggered = await page.evaluate(() => Boolean(window.__xss));
-  assert.equal(xssTriggered, false, 'XSS payload inside AI reply must NEVER execute');
+  assert.equal(xssTriggered, false, 'XSS payload must NEVER execute in user or AI bubbles');
 
-  // Verify Gemini API key was sent in header, NOT query string
+  // Verify Gemini received AQ. key in header, userPersona, and pinned memory in systemInstruction
   const lastGemReq = geminiRequests.at(-1);
   assert.equal(lastGemReq.url.includes('AQ.AbTestKey123'), false, 'API key must not be in query string');
   assert.equal(lastGemReq.headers['x-goog-api-key'], 'AQ.AbTestKey123', 'API key must be in x-goog-api-key header');
+  const sysText = lastGemReq.body?.systemInstruction?.parts?.[0]?.text || '';
+  assert.ok(sysText.includes('Sam'), 'System prompt must include user persona name');
+  assert.ok(sysText.includes('Quiet midnight traveler.'), 'System prompt must include user persona bio');
+  assert.ok(sysText.includes('Лира') || sysText.includes('Lyra'), 'System prompt must name the character');
 
-  // 5. Swipe regenerate must NOT include the old AI message being regenerated
+  // 5. Swipe regenerate excludes old AI message
   const countBeforeSwipe = geminiRequests.length;
   await page.locator('.chat-row').last().locator('.swipe-btn').nth(1).click();
-  await page.waitForFunction((prev) => document.querySelectorAll('.swipe-controls span').length > 0 && [...document.querySelectorAll('.swipe-controls span')].at(-1)?.textContent === '2/2', countBeforeSwipe);
+  await page.waitForFunction(
+    (prev) => [...document.querySelectorAll('.swipe-controls span')].at(-1)?.textContent === '2/2',
+    countBeforeSwipe,
+  );
   const swipeReqBody = JSON.stringify(geminiRequests.at(-1).body);
   assert.equal(swipeReqBody.includes('Reply #1'), false, 'Swipe regeneration must exclude the message being regenerated');
 
   // 6. Inline edit on swiped message persists across reload
-  await page.locator('.chat-row').last().locator('.bubble-action-btn').click();
+  await page.locator('.chat-row').last().locator('.bubble-action-btn').first().click();
   await page.fill('.inline-edit-textarea', 'Edited swiped reply persisted!');
   await page.locator('.inline-edit-actions .btn-primary').click();
   await page.waitForFunction(() => [...document.querySelectorAll('.ai-bubble')].at(-1)?.textContent?.includes('Edited swiped reply persisted!'));
@@ -257,7 +260,7 @@ try {
   const afterFailedRetry = await page.locator('.ai-bubble').last().textContent();
   assert.ok(afterFailedRetry?.includes('Edited swiped reply persisted!'), 'Failed retry must preserve original message');
 
-  // 8. Undo & Erase work cleanly
+  // 8. Undo, Erase, Continue, and Reset Chat
   const countBeforeErase = await page.locator('.chat-row').count();
   await page.click('#erase-btn');
   assert.equal(await page.locator('.chat-row').count(), countBeforeErase - 1);
@@ -265,17 +268,20 @@ try {
   await page.click('#undo-btn');
   assert.equal(await page.locator('.chat-row').count(), countBeforeErase - 2);
 
-  // 8b. Continue appends an AI reply without adding a visible user bubble
-  const aiCountBeforeContinue = await page.locator('.ai-bubble').count();
-  const userCountBeforeContinue = await page.locator('.user-bubble').count();
+  const aiBeforeCont = await page.locator('.ai-bubble').count();
+  const userBeforeCont = await page.locator('.user-bubble').count();
   await page.click('#continue-btn');
-  await page.waitForFunction(
-    (prev) => document.querySelectorAll('.ai-bubble').length === prev + 1,
-    aiCountBeforeContinue,
-  );
-  assert.equal(await page.locator('.user-bubble').count(), userCountBeforeContinue, 'Continue must not add a visible user bubble');
+  await page.waitForFunction((prev) => document.querySelectorAll('.ai-bubble').length === prev + 1, aiBeforeCont);
+  assert.equal(await page.locator('.user-bubble').count(), userBeforeCont, 'Continue must not add a visible user bubble');
 
-  // 8c. Settings preview reverts when closed with Back without saving, and no popstate race on next modal
+  await page.click('#chat-menu-btn');
+  await page.click('#dropdown-reset-btn');
+  await page.waitForSelector('#confirm-dialog[open]');
+  await page.click('#confirm-ok-btn');
+  await page.waitForSelector('#confirm-dialog', { state: 'hidden' });
+  await page.waitForFunction(() => document.querySelectorAll('.chat-row').length === 1);
+
+  // 8c. Settings preview revert & no popstate race
   await page.click('#back-to-list-btn');
   await page.waitForSelector('#view-chat-list.active');
   await page.click('#main-settings-btn');
@@ -284,37 +290,39 @@ try {
   await page.selectOption('#language-select', 'en');
   await page.locator('.settings-accordion-header').nth(1).click();
   await page.selectOption('#theme-select', 'crimson');
-  const previewBg = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--bg-primary').trim());
-  assert.equal(previewBg, '#110709', 'Crimson preview should apply immediately');
+  assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--bg-primary').trim()), '#110709');
   await page.click('#close-settings-modal');
   await page.waitForSelector('#settings-modal', { state: 'hidden' });
-  const revertedBg = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--bg-primary').trim());
-  assert.equal(revertedBg, '#f6f1e7', 'Closing Settings without saving must revert theme preview');
-  const revertedLang = await page.evaluate(() => document.documentElement.lang);
-  assert.equal(revertedLang, 'ru', 'Closing Settings without saving must revert language preview');
+  assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--bg-primary').trim()), '#f6f1e7');
+  assert.equal(await page.evaluate(() => document.documentElement.lang), 'ru');
 
-  // Immediately open Scenario modal and verify async popstate from Settings close doesn't dismiss it
   await page.click('#fab-new-chat-btn');
   await page.waitForSelector('#scenario-modal.show');
   await page.waitForTimeout(250);
   assert.equal(await page.locator('#scenario-modal.show').count(), 1, 'Scenario modal must stay open (no popstate race)');
-  await page.click('#close-scenario-modal');
-  await page.waitForSelector('#scenario-modal', { state: 'hidden' });
 
-  // 9. AI Character Creator creates & opens valid chat with zero errors
-  await page.click('#fab-new-chat-btn');
-  await page.waitForSelector('#scenario-modal.show');
+  // 9. AI Character Creator creates & opens character chat
   await page.fill('#ai-creator-title', 'The Witcher');
   await page.fill('#ai-creator-name', 'Geralt');
   await page.click('#ai-creator-submit-btn');
   await page.waitForSelector('#scenario-modal', { state: 'hidden' });
   await page.waitForSelector('#view-chat.active');
-  const creatorHeader = await page.locator('#header-character-name').textContent();
-  assert.ok(creatorHeader?.includes('Geralt'), 'AI Character Creator must switch to new chat');
-  const creatorFirstBubble = await page.locator('.ai-bubble').first().textContent();
-  assert.ok(creatorFirstBubble?.includes('Geralt looks up'), 'AI greeting must render as AI bubble');
+  assert.ok((await page.locator('#header-character-name').textContent())?.includes('Geralt'));
+  assert.ok((await page.locator('.ai-bubble').first().textContent())?.includes('Geralt looks up'));
 
-  // 10. Backup import XSS sanitization check
+  // 10. Custom Character Creator + Backup import XSS sanitization + zero emojis
+  await page.click('#back-to-list-btn');
+  await page.click('#fab-new-chat-btn');
+  await page.waitForSelector('#scenario-modal.show');
+  await page.fill('#custom-char-name', 'Nora');
+  await page.fill('#custom-char-tagline', 'Late-night barista');
+  await page.fill('#custom-char-bio', 'Warm, observant, sarcastic.');
+  await page.fill('#custom-char-greeting', '*Slides a mug toward {{user}}.* "Long night?"');
+  await page.click('#start-custom-btn');
+  await page.waitForSelector('#view-chat.active');
+  assert.equal((await page.locator('#header-character-name').textContent())?.trim(), 'Nora');
+  assert.equal((await page.locator('#header-character-sub').textContent())?.trim(), 'Late-night barista');
+
   await page.click('#back-to-list-btn');
   await page.click('#main-settings-btn');
   await page.waitForSelector('#settings-modal.show');
@@ -334,16 +342,16 @@ try {
     })),
   });
   await page.waitForSelector('.toast-banner.ok');
-  assert.equal(await page.evaluate(() => Boolean(window.__xss)), false, 'Imported malicious avatarUrl must be stripped');
+  assert.equal(await page.evaluate(() => Boolean(window.__xss)), false);
   await page.click('#close-settings-modal');
 
-  // 10b. Native confirm dialog for deleting a chat (Cancel keeps, Delete removes)
+  // 10b. Native confirm dialog for deleting a chat
   const chatsBeforeDelete = await page.locator('#main-chats-list .chat-card-item').count();
   await page.locator('#main-chats-list .chat-card-item').first().locator('.chat-card-action-btn.delete').click();
   await page.waitForSelector('#confirm-dialog[open]');
   await page.click('#confirm-cancel-btn');
   await page.waitForSelector('#confirm-dialog', { state: 'hidden' });
-  assert.equal(await page.locator('#main-chats-list .chat-card-item').count(), chatsBeforeDelete, 'Cancelling confirm dialog must keep chat');
+  assert.equal(await page.locator('#main-chats-list .chat-card-item').count(), chatsBeforeDelete);
 
   await page.locator('#main-chats-list .chat-card-item').first().locator('.chat-card-action-btn.delete').click();
   await page.waitForSelector('#confirm-dialog[open]');
@@ -353,9 +361,8 @@ try {
     (expected) => document.querySelectorAll('#main-chats-list .chat-card-item').length === expected,
     chatsBeforeDelete - 1,
   );
-  assert.equal(await page.locator('#main-chats-list .chat-card-item').count(), chatsBeforeDelete - 1, 'Confirming delete dialog must remove chat');
 
-  // 11. Mobile portrait (390x844) & landscape (844x390) layout checks
+  // 11. Mobile portrait & landscape layout checks
   for (const vp of [{ width: 390, height: 844 }, { width: 844, height: 390 }]) {
     await page.setViewportSize(vp);
     await page.click('#main-settings-btn');

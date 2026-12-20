@@ -7,8 +7,8 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <title>OdAI · Interactive Fiction</title>
-  <meta name="description" content="Fast interactive AI roleplay and text adventure with World Memory, Inventory, and multi-provider LLM support.">
+  <title>OdAI · Character Chat</title>
+  <meta name="description" content="Character roleplay chat app with custom personas, pinned memories, and multi-provider AI support.">
   <link rel="icon" type="image/png" href="logo.png">
   <link rel="apple-touch-icon" href="logo.png">
   <link rel="manifest" href="manifest.json">
@@ -209,7 +209,7 @@
         <!-- Rendered dynamically -->
       </div>
 
-      <button type="button" class="fab-new-chat" id="fab-new-chat-btn" aria-label="New Adventure" title="New Adventure" data-i18n-title="newAdventureTitle">
+      <button type="button" class="fab-new-chat" id="fab-new-chat-btn" aria-label="New Character" title="New Character" data-i18n-title="newCharacterTitle">
         <svg class="icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-plus"></use></svg>
       </button>
     </div>
@@ -227,8 +227,8 @@
               <div class="cai-avatar-img" id="header-avatar-img">AI</div>
             </div>
             <div class="cai-character-info">
-              <div class="cai-character-name" id="header-character-name">OdAI Storyteller</div>
-              <div class="cai-character-sub" id="header-character-sub" data-i18n="interactiveDM">Story Engine</div>
+              <div class="cai-character-name" id="header-character-name">Kira</div>
+              <div class="cai-character-sub" id="header-character-sub" data-i18n="interactiveDM">Character Chat</div>
             </div>
           </div>
         </div>
@@ -244,44 +244,37 @@
 
           <!-- Chat Dropdown Menu -->
           <div class="chat-dropdown-menu" id="chat-dropdown-menu" role="menu">
-            <button type="button" class="dropdown-item" id="dropdown-inventory-btn" role="menuitem">
-              <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-bag"></use></svg>
-              <span data-i18n="inventoryTitle">Inventory &amp; Memory</span>
+            <button type="button" class="dropdown-item" id="dropdown-character-btn" role="menuitem">
+              <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-sparkles"></use></svg>
+              <span data-i18n="characterSheetBtn">Character &amp; Memory</span>
             </button>
-            <div class="dropdown-item dropdown-toggle-row" id="dropdown-casual-toggle" role="switch" tabindex="0" aria-checked="false">
-              <span class="dropdown-toggle-label">
-                <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-star"></use></svg>
-                <span data-i18n="casualModeLabel">Casual Mode</span>
-              </span>
-              <div class="toggle-wrapper" id="casual-toggle"><div class="toggle-switch"></div></div>
-            </div>
-            <div class="dropdown-item dropdown-toggle-row" id="dropdown-realism-toggle" role="switch" tabindex="0" aria-checked="true">
-              <span class="dropdown-toggle-label">
-                <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-shield"></use></svg>
-                <span data-i18n="realismGuard">Realism Guard</span>
-              </span>
-              <div class="toggle-wrapper active" id="realism-toggle"><div class="toggle-switch"></div></div>
-            </div>
+            <button type="button" class="dropdown-item" id="dropdown-persona-btn" role="menuitem">
+              <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-user"></use></svg>
+              <span data-i18n="myPersonaBtn">My Persona</span>
+            </button>
             <button type="button" class="dropdown-item" id="dropdown-scenarios-btn" role="menuitem">
-              <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-globe"></use></svg>
-              <span data-i18n="changeScenario">Change World</span>
+              <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-plus"></use></svg>
+              <span data-i18n="newCharacterMenuBtn">New Character</span>
+            </button>
+            <button type="button" class="dropdown-item" id="dropdown-reset-btn" role="menuitem">
+              <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-refresh"></use></svg>
+              <span data-i18n="resetChatBtn">Reset Chat</span>
             </button>
             <button type="button" class="dropdown-item pwa-install-item" id="pwa-install-btn" role="menuitem" style="display: none;">
               <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-download"></use></svg>
               <span data-i18n="pwaInstallBtn">Install App (PWA)</span>
             </button>
             <label class="dropdown-section-title" for="dropdown-behavior-select">
-              <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-user"></use></svg>
-              <span data-i18n="behaviorPresetLabel">Behavior &amp; Persona</span>
+              <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-edit"></use></svg>
+              <span data-i18n="rpStyleLabel">RP Style</span>
             </label>
-            <select class="dropdown-select" id="dropdown-behavior-select" aria-label="Behavior and persona preset">
-              <option value="classic" data-i18n="behaviorClassic">Classic Storyteller</option>
-              <option value="concise" data-i18n="behaviorConcise">Concise &amp; No-Fluff</option>
-              <option value="strict" data-i18n="behaviorStrict">Strict &amp; Realistic</option>
-              <option value="romantic" data-i18n="behaviorRomantic">Romantic &amp; Emotional</option>
-              <option value="dark" data-i18n="behaviorDark">Dark &amp; Grim</option>
-              <option value="chaotic" data-i18n="behaviorChaotic">Chaotic &amp; Wild</option>
-              <option value="noir" data-i18n="behaviorNoir">Cynical Noir</option>
+            <select class="dropdown-select" id="dropdown-behavior-select" aria-label="Roleplay style preset">
+              <option value="natural" data-i18n="rpStyleNatural">Natural Roleplay</option>
+              <option value="chai" data-i18n="rpStyleChai">Short &amp; Punchy (Chai)</option>
+              <option value="romantic" data-i18n="rpStyleRomantic">Warm &amp; Romantic</option>
+              <option value="playful" data-i18n="rpStylePlayful">Playful &amp; Teasing</option>
+              <option value="dark" data-i18n="rpStyleDark">Dark &amp; Dramatic</option>
+              <option value="cinematic" data-i18n="rpStyleCinematic">Detailed &amp; Cinematic</option>
             </select>
           </div>
         </div>
@@ -291,12 +284,12 @@
       <div class="app-container">
         <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
 
-        <!-- Sidebar Drawer: Inventory & Memory -->
-        <aside class="sidebar-drawer collapsed" id="sidebar-drawer" aria-label="Inventory and world memory">
+        <!-- Sidebar Drawer: Character & User Persona -->
+        <aside class="sidebar-drawer collapsed" id="sidebar-drawer" aria-label="Character profile and user persona">
           <div class="drawer-header">
             <span class="drawer-title">
-              <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-bag"></use></svg>
-              <span data-i18n="inventoryTitle">Inventory &amp; Memory</span>
+              <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-user"></use></svg>
+              <span data-i18n="drawerTitle">Character &amp; Persona</span>
             </span>
             <button type="button" class="btn-icon" id="close-drawer-btn" aria-label="Close drawer">
               <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-x"></use></svg>
@@ -304,39 +297,49 @@
           </div>
 
           <div class="drawer-content">
-            <div class="inventory-section">
-              <div class="section-label">
-                <span data-i18n="inventoryItemsLabel">Inventory Items</span>
-                <span id="item-count-label">0 items</span>
+            <!-- My Persona -->
+            <div class="inventory-section" id="persona-section">
+              <div class="section-label section-label-flex">
+                <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-user"></use></svg>
+                <span data-i18n="userPersonaSection">My Persona</span>
               </div>
-              <ul class="inventory-list" id="inventory-list"></ul>
-              <div class="add-item-box">
-                <label for="new-item-input" class="visually-hidden" data-i18n="addItemPlaceholder">Add item</label>
-                <input type="text" class="input-sm" id="new-item-input" placeholder="Add item (e.g., Torch)..." data-i18n-ph="addItemPlaceholder">
-                <button type="button" class="btn-icon" id="add-item-btn" aria-label="Add item">
-                  <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-plus"></use></svg>
-                </button>
+              <div class="form-group">
+                <label for="persona-name-input" class="form-label-sm" data-i18n="personaNameLabel">Your Name ({{user}})</label>
+                <input type="text" class="input-sm" id="persona-name-input" placeholder="e.g., Alex" data-i18n-ph="personaNamePh">
+              </div>
+              <div class="form-group">
+                <label for="persona-bio-input" class="form-label-sm" data-i18n="personaBioLabel">About You</label>
+                <textarea class="memory-textarea" id="persona-bio-input" placeholder="Appearance, personality, or role in the scene..." data-i18n-ph="personaBioPh"></textarea>
               </div>
             </div>
 
-            <div class="inventory-section">
-              <label for="memory-input" class="section-label section-label-flex">
+            <!-- Character Profile -->
+            <div class="inventory-section drawer-divider" id="character-section">
+              <div class="section-label section-label-flex">
+                <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-sparkles"></use></svg>
+                <span data-i18n="charProfileSection">Character Profile</span>
+              </div>
+              <div class="form-group">
+                <label for="char-tagline-input" class="form-label-sm" data-i18n="charTaglineLabel">Tagline</label>
+                <input type="text" class="input-sm" id="char-tagline-input" placeholder="Short subtitle under the name..." data-i18n-ph="charTaglinePh">
+              </div>
+              <div class="form-group">
+                <label for="memory-input" class="form-label-sm" data-i18n="charDefinitionLabel">Personality &amp; Lore</label>
+                <textarea class="memory-textarea" id="memory-input" placeholder="How they act, speak, and relate to you..." data-i18n-ph="charDefinitionPh"></textarea>
+              </div>
+              <div class="form-group">
+                <label for="author-note-input" class="form-label-sm" data-i18n="sceneNoteLabel">Scene &amp; Tone Note</label>
+                <textarea class="memory-textarea" id="author-note-input" placeholder="Optional direction for upcoming replies..." data-i18n-ph="sceneNotePh"></textarea>
+              </div>
+            </div>
+
+            <!-- Pinned Memories -->
+            <div class="inventory-section drawer-divider" id="pinned-section">
+              <div class="section-label section-label-flex">
                 <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-pin"></use></svg>
-                <span data-i18n="worldMemoryLabel">World Memory</span>
-              </label>
-              <div class="memory-box">
-                <textarea class="memory-textarea" id="memory-input" placeholder="Key facts for AI to remember..." data-i18n-ph="memoryPlaceholder"></textarea>
+                <span data-i18n="pinnedMemoriesLabel">Pinned Memories</span>
               </div>
-            </div>
-
-            <div class="inventory-section">
-              <label for="author-note-input" class="section-label section-label-flex">
-                <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-edit"></use></svg>
-                <span data-i18n="writingStyleLabel">Writing Style &amp; Tone</span>
-              </label>
-              <div class="memory-box">
-                <textarea class="memory-textarea" id="author-note-input" placeholder="e.g., Dark fantasy, immersive prose..." data-i18n-ph="authorNotePlaceholder"></textarea>
-              </div>
+              <ul class="inventory-list" id="pinned-list"></ul>
             </div>
           </div>
         </aside>
@@ -395,54 +398,84 @@
     </div> <!-- End of view-chat -->
   </div> <!-- End of tablet-layout -->
 
-  <!-- Scenario Selector Modal -->
+  <!-- New Character Modal -->
   <div class="modal-overlay" id="scenario-modal" role="dialog" aria-modal="true" aria-labelledby="scenario-modal-title">
     <div class="modal-box">
       <div class="modal-header">
-        <h2 class="modal-title" id="scenario-modal-title" data-i18n="scenarioModalTitle">Choose Your World</h2>
+        <h2 class="modal-title" id="scenario-modal-title" data-i18n="charModalTitle">Start a Roleplay</h2>
         <button type="button" class="close-btn" id="close-scenario-modal" aria-label="Close">
           <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-x"></use></svg>
         </button>
       </div>
 
+      <div class="section-label" data-i18n="starterCharsHeading">Starter Characters</div>
       <div class="scenario-grid">
-        <button type="button" class="scenario-card" data-scenario="fantasy">
+        <button type="button" class="scenario-card" data-scenario="kira">
           <div class="scenario-icon">
-            <svg class="icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-sword"></use></svg>
+            <svg class="icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-cpu"></use></svg>
           </div>
-          <div class="scenario-title" data-i18n="scenFantasyTitle">Medieval Fantasy</div>
-          <div class="scenario-desc" data-i18n="scenFantasyDesc">Knights, ancient ruins, magic, and dark realms.</div>
+          <div class="scenario-title" data-i18n="charKiraName">Kira</div>
+          <div class="scenario-desc" data-i18n="charKiraTag">Sarcastic netrunner at a neon noodle bar</div>
         </button>
 
-        <button type="button" class="scenario-card" data-scenario="cyberpunk">
+        <button type="button" class="scenario-card" data-scenario="lyra">
           <div class="scenario-icon">
-            <svg class="icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-server"></use></svg>
+            <svg class="icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-sparkles"></use></svg>
           </div>
-          <div class="scenario-title" data-i18n="scenCyberpunkTitle">Cyberpunk Netrunner</div>
-          <div class="scenario-desc" data-i18n="scenCyberpunkDesc">Neon alleys, neural implants, and megacorporations.</div>
+          <div class="scenario-title" data-i18n="charLyraName">Lyra</div>
+          <div class="scenario-desc" data-i18n="charLyraTag">Runaway mage hiding in your tavern booth</div>
         </button>
 
-        <button type="button" class="scenario-card" data-scenario="zombie">
+        <button type="button" class="scenario-card" data-scenario="marcus">
           <div class="scenario-icon">
-            <svg class="icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-lifebuoy"></use></svg>
+            <svg class="icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-search"></use></svg>
           </div>
-          <div class="scenario-title" data-i18n="scenZombieTitle">Zombie Apocalypse</div>
-          <div class="scenario-desc" data-i18n="scenZombieDesc">Scavenge supplies and survive the silent streets.</div>
+          <div class="scenario-title" data-i18n="charMarcusName">Marcus Vance</div>
+          <div class="scenario-desc" data-i18n="charMarcusTag">Sleepless 1940s noir detective</div>
         </button>
 
-        <button type="button" class="scenario-card" data-scenario="detective">
+        <button type="button" class="scenario-card" data-scenario="mila">
           <div class="scenario-icon">
-            <svg class="icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-search"></use></svg>
+            <svg class="icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-star"></use></svg>
           </div>
-          <div class="scenario-title" data-i18n="scenDetectiveTitle">Noir Detective</div>
-          <div class="scenario-desc" data-i18n="scenDetectiveDesc">Rainy streets, dark secrets, and investigations.</div>
+          <div class="scenario-title" data-i18n="charMilaName">Mila</div>
+          <div class="scenario-desc" data-i18n="charMilaTag">Chaotic roommate awake at 2 AM</div>
         </button>
       </div>
 
-      <div class="modal-section">
-        <label for="custom-prompt-input" class="form-label" data-i18n="customPromptLabel">Or enter custom starting prompt:</label>
-        <textarea class="input-sm" id="custom-prompt-input" rows="2" placeholder="You wake up in a quiet tavern with no memory of how you got here..." data-i18n-ph="customPromptPlaceholder"></textarea>
-        <button type="button" class="btn-primary modal-align-end" id="start-custom-btn" data-i18n="startCustomBtn">Start Custom World</button>
+      <!-- Create Custom Character -->
+      <div class="modal-section modal-divider">
+        <div class="ai-creator-heading">
+          <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-user"></use></svg>
+          <span data-i18n="customCharHeading">Create Custom Character</span>
+        </div>
+        <div class="form-row-2col">
+          <div class="form-group">
+            <label for="custom-char-name" class="form-label-sm" data-i18n="customCharNameLabel">Name</label>
+            <input type="text" class="input-sm" id="custom-char-name" placeholder="e.g., Elena" data-i18n-ph="customCharNamePh">
+          </div>
+          <div class="form-group">
+            <label for="custom-char-tagline" class="form-label-sm" data-i18n="customCharTaglineLabel">Tagline</label>
+            <input type="text" class="input-sm" id="custom-char-tagline" placeholder="Quiet librarian with a secret" data-i18n-ph="customCharTaglinePh">
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="custom-char-avatar" class="form-label-sm" data-i18n="customCharAvatarLabel">Avatar URL (Optional)</label>
+          <div class="inline-row">
+            <input type="text" class="input-sm" id="custom-char-avatar" placeholder="https://... or upload image" data-i18n-ph="customCharAvatarPh">
+            <input type="file" id="custom-char-avatar-file" accept="image/*" style="display: none;">
+            <button type="button" class="btn-secondary nowrap-btn" id="custom-char-avatar-btn" data-i18n="customCharUploadAvatar">Upload</button>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="custom-char-bio" class="form-label-sm" data-i18n="customCharBioLabel">Personality &amp; Background</label>
+          <textarea class="input-sm" id="custom-char-bio" rows="2" placeholder="Personality traits, speech habits, relationship to {{user}}..." data-i18n-ph="customCharBioPh"></textarea>
+        </div>
+        <div class="form-group">
+          <label for="custom-char-greeting" class="form-label-sm" data-i18n="customCharGreetingLabel">First Message</label>
+          <textarea class="input-sm" id="custom-char-greeting" rows="2" placeholder="*She looks up over her teacup and smiles.* &quot;Hey, {{user}}...&quot;" data-i18n-ph="customCharGreetingPh"></textarea>
+        </div>
+        <button type="button" class="btn-primary modal-align-end" id="start-custom-btn" data-i18n="createCustomCharBtn">Create &amp; Chat</button>
       </div>
 
       <!-- AI Character Creator -->

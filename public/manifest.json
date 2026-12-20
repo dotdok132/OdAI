@@ -1,7 +1,7 @@
 {
-  "name": "OdAI · Interactive Fiction",
+  "name": "OdAI · Character Chat",
   "short_name": "OdAI",
-  "description": "Interactive fiction and roleplay app.",
+  "description": "Character roleplay chat app with custom personas and multi-provider AI.",
   "start_url": "./",
   "id": "./",
   "scope": "./",

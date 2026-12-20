@@ -2,8 +2,8 @@
  * OdAI Multi-Provider LLM Client: Gemini, OpenRouter, g4f, OpenAI/Local, Groq, Anthropic.
  */
 import { GEMINI_FALLBACK_MODELS } from './config.js';
-import { constructAIPrompt, sanitizeAIResponseText } from './prompts.js';
-import { state } from './state.js';
+import { constructRoleplayPrompt, sanitizeAIResponseText } from './prompts.js';
+import { getActiveChat, state } from './state.js';
 
 function getG4FBaseUrl(config = state.engineConfig) {
   const custom = (config.serverUrl || '').trim().replace(/\/+$/, '');
@@ -404,16 +404,18 @@ async function callAnthropic(promptData, config) {
 
 async function callG4F(historySlice, config, systemPromptOverride = '') {
   const baseUrl = getG4FBaseUrl(config);
+  const active = getActiveChat();
   const lastUserMsg = [...historySlice].reverse().find((m) => m.type !== 'ai' && m.type !== 'system');
+  const pinnedMessages = state.history.filter((m) => m.pinned).map((m) => m.text).slice(-6);
   const payload = {
     prompt: lastUserMsg?.text || '',
-    scenario: state.currentScenarioKey,
+    charName: active?.title || 'Character',
+    tagline: state.tagline,
+    userPersona: state.userPersona,
+    pinnedMessages,
     memory: state.memory,
     authorNote: state.authorNote,
-    inventory: state.inventory,
     behaviorPreset: state.behaviorPreset,
-    casualMode: state.casualMode,
-    realismMode: state.realismMode,
     history: historySlice,
     lang: state.language,
     temperature: config.temperature,
@@ -490,15 +492,17 @@ async function dispatchPrompt(promptData, historySlice, config = state.engineCon
 
 export async function generateStoryReply(historyOverride = null) {
   const historySlice = Array.isArray(historyOverride) ? historyOverride : state.history;
-  const promptData = constructAIPrompt({
+  const active = getActiveChat();
+  const pinnedMessages = state.history.filter((m) => m.pinned).map((m) => m.text);
+  const promptData = constructRoleplayPrompt({
     history: historySlice,
-    scenarioKey: state.currentScenarioKey,
+    charName: active?.title || '',
+    tagline: state.tagline,
     memory: state.memory,
     authorNote: state.authorNote,
-    inventory: state.inventory,
+    userPersona: state.userPersona,
+    pinnedMessages,
     behaviorPreset: state.behaviorPreset,
-    casualMode: state.casualMode,
-    realismMode: state.realismMode,
     lang: state.language,
     contextLength: state.engineConfig.contextLength,
   });
@@ -518,37 +522,6 @@ export async function callDirectPrompt(systemPrompt, userPrompt) {
   const syntheticHistory = [{ type: 'user', text: String(userPrompt || '') }];
   const raw = await dispatchPrompt(promptData, syntheticHistory, state.engineConfig, { useDirectSystemPrompt: true });
   return sanitizeAIResponseText(raw);
-}
-
-export async function validatePlayerAction(actionText) {
-  if (state.casualMode || !state.realismMode) return { allowed: true };
-  if (state.engineConfig.mode !== 'g4f') return { allowed: true };
-
-  try {
-    const baseUrl = getG4FBaseUrl(state.engineConfig);
-    const res = await fetchWithTimeout(
-      `${baseUrl}/api/validate-realism`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: actionText,
-          scenario: state.currentScenarioKey,
-          inventory: state.inventory,
-          lang: state.language,
-        }),
-      },
-      12000,
-    );
-    if (!res.ok) return { allowed: true };
-    const data = await res.json();
-    if (data && data.allowed === false) {
-      return { allowed: false, reason: String(data.reason || '') };
-    }
-  } catch {
-    // Do not block gameplay if realism server is unreachable
-  }
-  return { allowed: true };
 }
 
 export async function testAIConnection(config = state.engineConfig) {

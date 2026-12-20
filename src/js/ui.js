@@ -1,11 +1,13 @@
 /**
- * OdAI UI Layer: DOM cache, Theme Engine, i18n, Safe Rendering, Modals, Drawer, Typewriter.
+ * OdAI UI Layer: DOM cache, Theme Engine, i18n, Safe Rendering, Modals, Character/Persona Drawer, Typewriter.
  */
 import { THEME_PRESETS, t } from './config.js';
+import { interpolateRoleplayTemplate } from './prompts.js';
 import { sanitizeImageUrl, sanitizeMarkdown } from './security.js';
 import {
   deleteChatSession,
   getActiveChat,
+  getEffectiveUserName,
   renameChatSession,
   state,
 } from './state.js';
@@ -20,12 +22,10 @@ export const elements = {
   fullscreenToggleBtn: document.getElementById('fullscreen-toggle-btn'),
   chatMenuBtn: document.getElementById('chat-menu-btn'),
   chatDropdownMenu: document.getElementById('chat-dropdown-menu'),
-  dropdownInventoryBtn: document.getElementById('dropdown-inventory-btn'),
-  dropdownCasualToggle: document.getElementById('dropdown-casual-toggle'),
-  casualToggle: document.getElementById('casual-toggle'),
-  dropdownRealismToggle: document.getElementById('dropdown-realism-toggle'),
-  realismToggle: document.getElementById('realism-toggle'),
+  dropdownCharacterBtn: document.getElementById('dropdown-character-btn'),
+  dropdownPersonaBtn: document.getElementById('dropdown-persona-btn'),
   dropdownScenariosBtn: document.getElementById('dropdown-scenarios-btn'),
+  dropdownResetBtn: document.getElementById('dropdown-reset-btn'),
   dropdownBehaviorSelect: document.getElementById('dropdown-behavior-select'),
   pwaInstallBtn: document.getElementById('pwa-install-btn'),
 
@@ -36,12 +36,14 @@ export const elements = {
   sidebarBackdrop: document.getElementById('sidebar-backdrop'),
   sidebarDrawer: document.getElementById('sidebar-drawer'),
   closeDrawerBtn: document.getElementById('close-drawer-btn'),
-  inventoryList: document.getElementById('inventory-list'),
-  itemCountLabel: document.getElementById('item-count-label'),
-  newItemInput: document.getElementById('new-item-input'),
-  addItemBtn: document.getElementById('add-item-btn'),
+  personaSection: document.getElementById('persona-section'),
+  personaNameInput: document.getElementById('persona-name-input'),
+  personaBioInput: document.getElementById('persona-bio-input'),
+  characterSection: document.getElementById('character-section'),
+  charTaglineInput: document.getElementById('char-tagline-input'),
   memoryInput: document.getElementById('memory-input'),
   authorNoteInput: document.getElementById('author-note-input'),
+  pinnedList: document.getElementById('pinned-list'),
 
   storyFeed: document.getElementById('story-feed'),
   typingIndicator: document.getElementById('typing-indicator'),
@@ -56,7 +58,13 @@ export const elements = {
 
   scenarioModal: document.getElementById('scenario-modal'),
   closeScenarioModal: document.getElementById('close-scenario-modal'),
-  customPromptInput: document.getElementById('custom-prompt-input'),
+  customCharName: document.getElementById('custom-char-name'),
+  customCharTagline: document.getElementById('custom-char-tagline'),
+  customCharAvatar: document.getElementById('custom-char-avatar'),
+  customCharAvatarFile: document.getElementById('custom-char-avatar-file'),
+  customCharAvatarBtn: document.getElementById('custom-char-avatar-btn'),
+  customCharBio: document.getElementById('custom-char-bio'),
+  customCharGreeting: document.getElementById('custom-char-greeting'),
   startCustomBtn: document.getElementById('start-custom-btn'),
   aiCreatorTitle: document.getElementById('ai-creator-title'),
   aiCreatorName: document.getElementById('ai-creator-name'),
@@ -257,6 +265,15 @@ export function applyCustomThemeColors(colors = state.customColors) {
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', bg);
 }
 
+function resolveDisplayPlaceholders(rawText) {
+  const active = getActiveChat();
+  return interpolateRoleplayTemplate(
+    rawText,
+    active?.title || t(state.language, 'masterName'),
+    state.userPersona.name.trim(),
+  );
+}
+
 export function applyI18n(lang = state.language) {
   document.documentElement.lang = lang;
   document.querySelectorAll('[data-i18n]').forEach((el) => {
@@ -265,14 +282,15 @@ export function applyI18n(lang = state.language) {
   });
   document.querySelectorAll('[data-i18n-ph]').forEach((el) => {
     const key = el.getAttribute('data-i18n-ph');
-    if (key) el.setAttribute('placeholder', t(lang, key, el.getAttribute('placeholder') || ''));
+    if (key) {
+      el.setAttribute('placeholder', resolveDisplayPlaceholders(t(lang, key, el.getAttribute('placeholder') || '')));
+    }
   });
   document.querySelectorAll('[data-i18n-title]').forEach((el) => {
     const key = el.getAttribute('data-i18n-title');
     if (key) el.setAttribute('title', t(lang, key, el.getAttribute('title') || ''));
   });
   updateContextSliderLabel();
-  updateInventoryCountLabel();
   renderHeaderInfo();
 }
 
@@ -282,21 +300,22 @@ export function updateContextSliderLabel() {
   }
 }
 
-export function updateInventoryCountLabel() {
-  if (elements.itemCountLabel) {
-    elements.itemCountLabel.textContent = `${state.inventory.length} ${t(state.language, 'itemsCountSuffix')}`;
-  }
-}
-
 export function closeSidebarDrawer() {
   elements.sidebarDrawer?.classList.add('collapsed');
   elements.sidebarBackdrop?.classList.remove('show');
 }
 
-export function openSidebarDrawer() {
+export function openSidebarDrawer(focusTarget = null) {
   elements.sidebarDrawer?.classList.remove('collapsed');
   if (window.innerWidth <= 768) {
     elements.sidebarBackdrop?.classList.add('show');
+  }
+  if (focusTarget === 'persona' && elements.personaNameInput) {
+    elements.personaSection?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    setTimeout(() => elements.personaNameInput?.focus(), 60);
+  } else if (focusTarget === 'character' && elements.charTaglineInput) {
+    elements.characterSection?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    setTimeout(() => elements.charTaglineInput?.focus(), 60);
   }
 }
 
@@ -375,11 +394,18 @@ export function closeTopModal(fromPopState = false) {
 
 export function renderHeaderInfo() {
   const active = getActiveChat();
+  const name = active?.title || t(state.language, 'masterName');
   if (elements.headerCharacterName) {
-    elements.headerCharacterName.textContent = active?.title || t(state.language, 'masterName');
+    elements.headerCharacterName.textContent = name;
   }
   if (elements.headerCharacterSub) {
-    elements.headerCharacterSub.textContent = t(state.language, 'interactiveDM');
+    elements.headerCharacterSub.textContent = active?.tagline || t(state.language, 'interactiveDM');
+  }
+  if (elements.promptInput) {
+    elements.promptInput.setAttribute(
+      'placeholder',
+      interpolateRoleplayTemplate(t(state.language, 'inputPlaceholder'), name, getEffectiveUserName()),
+    );
   }
   if (elements.headerAvatarImg) {
     elements.headerAvatarImg.textContent = '';
@@ -387,13 +413,13 @@ export function renderHeaderInfo() {
     if (safeUrl) {
       const img = document.createElement('img');
       img.src = safeUrl;
-      img.alt = active?.title || 'Avatar';
+      img.alt = name;
       img.onerror = () => {
-        elements.headerAvatarImg.textContent = getInitials(active?.title || 'AI');
+        elements.headerAvatarImg.textContent = getInitials(name);
       };
       elements.headerAvatarImg.appendChild(img);
     } else {
-      elements.headerAvatarImg.textContent = getInitials(active?.title || 'AI');
+      elements.headerAvatarImg.textContent = getInitials(name);
     }
   }
 }
@@ -415,7 +441,6 @@ export function renderChatsArchiveList({ onSelectChat } = {}) {
   const container = elements.mainChatsList;
   if (!container) return;
 
-  // Never rebuild DOM while user is actively renaming a chat (e.g. mobile keyboard resize)
   if (container.querySelector('.chat-card-rename-input')) return;
 
   container.textContent = '';
@@ -472,7 +497,9 @@ export function renderChatsArchiveList({ onSelectChat } = {}) {
     const preview = document.createElement('div');
     preview.className = 'chat-card-preview';
     const lastMsg = chat.history?.[chat.history.length - 1];
-    preview.textContent = lastMsg ? lastMsg.text.slice(0, 100) : '';
+    preview.textContent = chat.tagline
+      ? chat.tagline
+      : (lastMsg ? lastMsg.text.replace(/\*/g, '').slice(0, 100) : '');
 
     body.append(titleRow, preview);
 
@@ -562,36 +589,63 @@ function startInlineChatRename(titleEl, chat, onSelectChat) {
   input.addEventListener('blur', () => finish(true));
 }
 
-export function renderInventory() {
-  const list = elements.inventoryList;
+export function renderPinnedMemories(onUnpin) {
+  const list = elements.pinnedList;
   if (!list) return;
   list.textContent = '';
 
-  if (!state.inventory.length) {
+  const pinnedEntries = state.history
+    .map((msg, idx) => ({ msg, idx }))
+    .filter(({ msg }) => msg && msg.pinned);
+
+  if (!pinnedEntries.length) {
     const empty = document.createElement('li');
     empty.className = 'inventory-item-empty';
-    empty.textContent = t(state.language, 'inventoryEmpty');
+    empty.textContent = t(state.language, 'noPinnedMemories');
     list.appendChild(empty);
-  } else {
-    state.inventory.forEach((item, index) => {
-      const li = document.createElement('li');
-      li.className = 'inventory-item';
-
-      const nameSpan = document.createElement('span');
-      nameSpan.textContent = item;
-
-      const removeBtn = document.createElement('button');
-      removeBtn.type = 'button';
-      removeBtn.className = 'inventory-remove-btn';
-      removeBtn.dataset.removeIndex = String(index);
-      removeBtn.setAttribute('aria-label', `Remove ${item}`);
-      removeBtn.textContent = '×';
-
-      li.append(nameSpan, removeBtn);
-      list.appendChild(li);
-    });
+    return;
   }
-  updateInventoryCountLabel();
+
+  for (const { msg, idx } of pinnedEntries) {
+    const li = document.createElement('li');
+    li.className = 'inventory-item';
+
+    const textSpan = document.createElement('span');
+    textSpan.className = 'pinned-item-text';
+    textSpan.textContent = msg.text.replace(/\*/g, '');
+
+    const unpinBtn = document.createElement('button');
+    unpinBtn.type = 'button';
+    unpinBtn.className = 'inventory-remove-btn';
+    unpinBtn.title = t(state.language, 'unpinBtn');
+    unpinBtn.setAttribute('aria-label', t(state.language, 'unpinBtn'));
+    unpinBtn.textContent = '×';
+    unpinBtn.addEventListener('click', () => {
+      if (onUnpin) onUnpin(idx);
+    });
+
+    li.append(textSpan, unpinBtn);
+    list.appendChild(li);
+  }
+}
+
+export function syncDrawerFromState(onUnpin) {
+  if (elements.personaNameInput && document.activeElement !== elements.personaNameInput) {
+    elements.personaNameInput.value = state.userPersona.name || '';
+  }
+  if (elements.personaBioInput && document.activeElement !== elements.personaBioInput) {
+    elements.personaBioInput.value = state.userPersona.description || '';
+  }
+  if (elements.charTaglineInput && document.activeElement !== elements.charTaglineInput) {
+    elements.charTaglineInput.value = state.tagline || '';
+  }
+  if (elements.memoryInput && document.activeElement !== elements.memoryInput) {
+    elements.memoryInput.value = state.memory || '';
+  }
+  if (elements.authorNoteInput && document.activeElement !== elements.authorNoteInput) {
+    elements.authorNoteInput.value = state.authorNote || '';
+  }
+  renderPinnedMemories(onUnpin);
 }
 
 export function renderStoryFeed({
@@ -599,6 +653,7 @@ export function renderStoryFeed({
   onSwipeChange,
   onSwipeRegenerate,
   onSaveEdit,
+  onTogglePin,
 } = {}) {
   cancelActiveTypewriter();
   const feed = elements.storyFeed;
@@ -607,6 +662,8 @@ export function renderStoryFeed({
 
   const activeChat = getActiveChat();
   const safeAvatarUrl = sanitizeImageUrl(activeChat?.avatarUrl || '');
+  const charDisplayName = activeChat?.title || t(state.language, 'masterName');
+  const userDisplayName = getEffectiveUserName();
 
   state.history.forEach((block, index) => {
     const isAI = block.type === 'ai';
@@ -621,13 +678,13 @@ export function renderStoryFeed({
       if (isAI && safeAvatarUrl) {
         const img = document.createElement('img');
         img.src = safeAvatarUrl;
-        img.alt = activeChat?.title || 'AI';
+        img.alt = charDisplayName;
         img.onerror = () => {
-          avatar.textContent = getInitials(activeChat?.title || 'AI');
+          avatar.textContent = getInitials(charDisplayName);
         };
         avatar.appendChild(img);
       } else {
-        avatar.textContent = isAI ? getInitials(activeChat?.title || 'AI') : 'U';
+        avatar.textContent = isAI ? getInitials(charDisplayName) : getInitials(userDisplayName);
       }
       row.appendChild(avatar);
     }
@@ -638,14 +695,12 @@ export function renderStoryFeed({
     if (!isSystem) {
       const sender = document.createElement('div');
       sender.className = 'chat-sender-name';
-      sender.textContent = isAI
-        ? (activeChat?.title || t(state.language, 'masterName'))
-        : t(state.language, 'youName');
+      sender.textContent = isAI ? charDisplayName : userDisplayName;
       container.appendChild(sender);
     }
 
     const bubble = document.createElement('div');
-    bubble.className = `chat-bubble ${isAI ? 'ai-bubble' : isSystem ? 'system-bubble' : 'user-bubble'}`;
+    bubble.className = `chat-bubble ${isAI ? 'ai-bubble' : isSystem ? 'system-bubble' : 'user-bubble'}${block.pinned ? ' pinned-msg' : ''}`;
 
     const swipes = Array.isArray(block.swipes) && block.swipes.length ? block.swipes : [block.text];
     const swipeIndex = Math.max(0, Math.min(swipes.length - 1, Number(block.swipeIndex) || 0));
@@ -655,10 +710,10 @@ export function renderStoryFeed({
     if (isLastAI) {
       bubble.textContent = '';
       animateTypewriter(bubble, currentText);
-    } else if (isAI) {
-      bubble.innerHTML = sanitizeMarkdown(currentText);
-    } else {
+    } else if (isSystem) {
       bubble.textContent = currentText;
+    } else {
+      bubble.innerHTML = sanitizeMarkdown(currentText);
     }
 
     container.appendChild(bubble);
@@ -712,12 +767,21 @@ export function renderStoryFeed({
         startInlineMessageEdit(bubble, currentText, (updatedText) => {
           if (onSaveEdit) onSaveEdit(index, updatedText);
         }, () => {
-          if (isAI) bubble.innerHTML = sanitizeMarkdown(currentText);
-          else bubble.textContent = currentText;
+          bubble.innerHTML = sanitizeMarkdown(currentText);
         });
       });
 
-      footer.appendChild(editBtn);
+      const pinBtn = document.createElement('button');
+      pinBtn.type = 'button';
+      pinBtn.className = `bubble-action-btn${block.pinned ? ' pinned' : ''}`;
+      pinBtn.textContent = t(state.language, block.pinned ? 'pinnedBadge' : 'pinBtn');
+      pinBtn.setAttribute('aria-pressed', String(Boolean(block.pinned)));
+      pinBtn.disabled = state.isGenerating;
+      pinBtn.addEventListener('click', () => {
+        if (onTogglePin) onTogglePin(index);
+      });
+
+      footer.append(editBtn, pinBtn);
       container.appendChild(footer);
     }
 
@@ -730,7 +794,7 @@ export function renderStoryFeed({
 
 function animateTypewriter(el, fullText) {
   let cursor = 0;
-  const step = Math.max(2, Math.ceil(fullText.length / 65));
+  const step = Math.max(2, Math.ceil(fullText.length / 60));
 
   const finish = () => {
     cancelActiveTypewriter();
@@ -788,19 +852,7 @@ function startInlineMessageEdit(bubbleEl, initialText, onSave, onCancel) {
 }
 
 export function updateUIState() {
-  if (elements.casualToggle) elements.casualToggle.classList.toggle('active', !!state.casualMode);
-  if (elements.dropdownCasualToggle) elements.dropdownCasualToggle.setAttribute('aria-checked', String(!!state.casualMode));
-
-  if (elements.realismToggle) elements.realismToggle.classList.toggle('active', !!state.realismMode);
-  if (elements.dropdownRealismToggle) elements.dropdownRealismToggle.setAttribute('aria-checked', String(!!state.realismMode));
-
   if (elements.dropdownBehaviorSelect) elements.dropdownBehaviorSelect.value = state.behaviorPreset;
-  if (elements.memoryInput && document.activeElement !== elements.memoryInput) {
-    elements.memoryInput.value = state.memory;
-  }
-  if (elements.authorNoteInput && document.activeElement !== elements.authorNoteInput) {
-    elements.authorNoteInput.value = state.authorNote;
-  }
 
   const busy = state.isGenerating;
   if (elements.typingIndicator) elements.typingIndicator.style.display = busy ? 'block' : 'none';
@@ -864,9 +916,9 @@ export function syncSettingsFormFromState() {
   if (elements.anthropicKeyInput) elements.anthropicKeyInput.value = cfg.anthropicKey || '';
   if (elements.anthropicModelSelect) elements.anthropicModelSelect.value = cfg.anthropicModel || 'claude-3-5-sonnet-20241022';
 
-  if (elements.tempSlider) elements.tempSlider.value = String(cfg.temperature ?? 0.8);
-  if (elements.tempVal) elements.tempVal.textContent = String(cfg.temperature ?? 0.8);
-  if (elements.contextSlider) elements.contextSlider.value = String(cfg.contextLength ?? 10);
+  if (elements.tempSlider) elements.tempSlider.value = String(cfg.temperature ?? 0.85);
+  if (elements.tempVal) elements.tempVal.textContent = String(cfg.temperature ?? 0.85);
+  if (elements.contextSlider) elements.contextSlider.value = String(cfg.contextLength ?? 12);
   updateContextSliderLabel();
 
   document.querySelectorAll('.accordion-item[data-provider]').forEach((item) => {
@@ -881,7 +933,7 @@ export function setupTextareaFallbackResize() {
   if (typeof CSS !== 'undefined' && CSS.supports && CSS.supports('field-sizing', 'content')) {
     return;
   }
-  const fields = [elements.promptInput, elements.memoryInput, elements.authorNoteInput].filter(Boolean);
+  const fields = [elements.promptInput, elements.personaBioInput, elements.memoryInput, elements.authorNoteInput].filter(Boolean);
   fields.forEach((field) => {
     field.addEventListener('input', () => {
       field.style.height = 'auto';

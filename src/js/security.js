@@ -73,7 +73,18 @@ function normalizeMessage(msg, fallbackIndex = 0) {
     text: swipes[swipeIndex],
     swipes,
     swipeIndex,
+    pinned: Boolean(msg.pinned),
     timestamp: typeof msg.timestamp === 'number' ? msg.timestamp : Date.now(),
+  };
+}
+
+export function normalizeUserPersona(persona) {
+  if (!persona || typeof persona !== 'object') {
+    return { name: '', description: '' };
+  }
+  return {
+    name: typeof persona.name === 'string' ? persona.name.trim().slice(0, 80) : '',
+    description: typeof persona.description === 'string' ? persona.description.trim().slice(0, 2000) : '',
   };
 }
 
@@ -82,16 +93,17 @@ export function normalizeChatSession(chat, idx = 0) {
   const history = Array.isArray(chat.history)
     ? chat.history.map((m, i) => normalizeMessage(m, i)).filter(Boolean)
     : [];
-  const inventory = Array.isArray(chat.inventory)
-    ? chat.inventory.map((i) => String(i ?? '').trim()).filter(Boolean)
-    : [];
+  const greeting = typeof chat.greeting === 'string'
+    ? chat.greeting
+    : (history[0]?.type === 'ai' ? history[0].text : '');
   return {
     id: typeof chat.id === 'string' && chat.id ? chat.id : `chat_${Date.now()}_${idx}`,
-    title: typeof chat.title === 'string' && chat.title.trim() ? chat.title.trim().slice(0, 120) : 'Untitled Story',
-    scenarioKey: typeof chat.scenarioKey === 'string' && chat.scenarioKey ? chat.scenarioKey : 'fantasy',
+    title: typeof chat.title === 'string' && chat.title.trim() ? chat.title.trim().slice(0, 120) : 'Unnamed Character',
+    tagline: typeof chat.tagline === 'string' ? chat.tagline.trim().slice(0, 160) : '',
+    greeting,
+    scenarioKey: typeof chat.scenarioKey === 'string' && chat.scenarioKey ? chat.scenarioKey : 'kira',
     avatarUrl: sanitizeImageUrl(chat.avatarUrl || ''),
     history,
-    inventory,
     memory: typeof chat.memory === 'string' ? chat.memory : (typeof chat.systemPrompt === 'string' ? chat.systemPrompt : ''),
     authorNote: typeof chat.authorNote === 'string' ? chat.authorNote : '',
     updatedAt: typeof chat.updatedAt === 'number' ? chat.updatedAt : (typeof chat.created === 'number' ? chat.created : Date.now()),
@@ -119,6 +131,7 @@ export function validateBackupPayload(payload) {
     valid: true,
     chats,
     activeChatId: typeof payload.activeChatId === 'string' ? payload.activeChatId : null,
+    userPersona: payload.userPersona ? normalizeUserPersona(payload.userPersona) : null,
     language: typeof payload.language === 'string' && ['en', 'ru', 'uk', 'es'].includes(payload.language)
       ? payload.language
       : null,

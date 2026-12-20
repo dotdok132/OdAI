@@ -173,50 +173,46 @@ def _clamp_float(val, lo: float, hi: float, default: float) -> float:
 
 def _build_behavior_hint(preset: str, lang: str) -> str:
     hints = {
-        'classic': {
-            'en': 'Balanced, vivid, immersive storytelling with natural pacing.',
-            'ru': 'Сбалансированное, живое, атмосферное повествование в естественном темпе.',
-            'uk': 'Збалансована, жива, атмосферна розповідь у природному темпі.',
-            'es': 'Narración equilibrada, vívida e inmersiva con ritmo natural.',
+        'natural': {
+            'en': 'Natural, expressive 1-on-1 character roleplay. Balance spoken dialogue with *italicized actions and emotions*. Medium pacing (2-5 sentences).',
+            'ru': 'Естественная, живая ролевая переписка 1-на-1. Сочетай живую речь с *действиями и эмоциями курсивом*. Средний темп (2-5 предложений).',
+            'uk': 'Природна, жива рольова переписка 1-на-1. Поєднуй живу мову з *діями та емоціями курсивом*. Середній темп (2-5 речень).',
+            'es': 'Rol 1 a 1 natural y expresivo. Equilibra diálogo real con *acciones y emociones en cursiva*. Ritmo medio (2-5 oraciones).',
         },
-        'concise': {
-            'en': 'Concise, punchy 1-3 sentence replies without filler or recaps.',
-            'ru': 'Краткие, ёмкие ответы в 1-3 предложения без воды и пересказов.',
-            'uk': 'Короткі, змістовні відповіді у 1-3 речення без води та переказів.',
-            'es': 'Respuestas concisas de 1-3 oraciones sin relleno ni resúmenes.',
-        },
-        'strict': {
-            'en': 'Grounded, realistic, unforgiving consequences for reckless actions.',
-            'ru': 'Приземлённые, реалистичные и жёсткие последствия необдуманных действий.',
-            'uk': 'Приземлені, реалістичні та суворі наслідки необдуманих дій.',
-            'es': 'Consecuencias realistas y exigentes para acciones imprudentes.',
+        'chai': {
+            'en': 'Short, punchy Chai-style replies (1-3 sentences max). Quick banter and *brief actions*. No filler.',
+            'ru': 'Короткие, живые ответы в стиле Chai (1-3 предложения). Быстрый диалог и *короткие действия*. Без воды.',
+            'uk': 'Короткі, жваві відповіді у стилі Chai (1-3 речення). Швидкий діалог і *короткі дії*. Без води.',
+            'es': 'Respuestas cortas estilo Chai (1-3 oraciones). Diálogo rápido y *acciones breves*. Sin relleno.',
         },
         'romantic': {
-            'en': 'Emotionally resonant, expressive, sensory-rich character interactions.',
-            'ru': 'Эмоционально насыщенные, выразительные и чувственные взаимодействия.',
-            'uk': 'Емоційно насичені, виразні та чуттєві взаємодії.',
-            'es': 'Interacciones emocionales, expresivas y sensoriales.',
+            'en': 'Warm, emotionally attentive, slow-burn chemistry with heartfelt dialogue and subtle gestures.',
+            'ru': 'Тёплая, эмоциональная химия и медленное сближение с акцентом на взгляды, интонации и искренние реплики.',
+            'uk': 'Тепла, емоційна хімія та повільне зближення з акцентом на погляди, інтонації та щирі репліки.',
+            'es': 'Química cálida, emotiva y progresiva con diálogo sincero y gestos sutiles.',
+        },
+        'playful': {
+            'en': 'Witty, teasing, lively banter with sharp humor while staying completely in character.',
+            'ru': 'Остроумный, слегка дерзкий и живой тон с юмором и подколами, не выходя из характера.',
+            'uk': 'Дотепний, злегка зухвалий і живий тон із гумором та підколами, не виходячи з образу.',
+            'es': 'Tono ingenioso, bromista y dinámico con humor afilado sin salir del personaje.',
         },
         'dark': {
-            'en': 'Tense, atmospheric dark tone with moral ambiguity and high stakes.',
-            'ru': 'Напряжённая мрачная атмосфера, моральная неоднозначность и высокие ставки.',
-            'uk': 'Напружена похмура атмосфера, моральна неоднозначність і високі ставки.',
-            'es': 'Tono oscuro y tenso con ambigüedad moral y mucho en juego.',
+            'en': 'Tense, moody, morally gray psychological drama with raw emotions and high stakes.',
+            'ru': 'Напряжённая мрачная психологическая драма с острыми эмоциями, подтекстом и высокими ставками.',
+            'uk': 'Напружена похмура психологічна драма з гострими емоціями, підтекстом і високими ставками.',
+            'es': 'Drama psicológico tenso y oscuro con emociones crudas y subtexto afilado.',
         },
-        'chaotic': {
-            'en': 'Unpredictable twists, sharp humor, and wild momentum while respecting lore.',
-            'ru': 'Непредсказуемые повороты, острый юмор и безумная динамика в рамках лора.',
-            'uk': 'Непередбачувані повороти, гострий гумор і шалена динаміка в межах лору.',
-            'es': 'Giros impredecibles, humor agudo y ritmo frenético fiel al lore.',
-        },
-        'noir': {
-            'en': 'Cynical, razor-sharp noir voice steeped in shadows and dry wit.',
-            'ru': 'Циничный, острый нуарный стиль с тенями и сухим юмором.',
-            'uk': 'Цинічний, гострий нуарний стиль із тінями та сухим гумором.',
-            'es': 'Voz noir cínica y afilada, entre sombras e ironía seca.',
+        'cinematic': {
+            'en': 'Rich, atmospheric, multi-paragraph roleplay with sensory detail and expressive character voice.',
+            'ru': 'Глубокий, атмосферный ролплей в несколько абзацев с деталями сцены и выразительным голосом героя.',
+            'uk': 'Глибокий, атмосферний ролплей у кілька абзаців із деталями сцени та виразним голосом героя.',
+            'es': 'Rol rico y atmosférico en varios párrafos con detalles sensoriales y voz expresiva.',
         },
     }
-    group = hints.get(preset, hints['classic'])
+    legacy_map = {'classic': 'natural', 'concise': 'chai', 'strict': 'dark', 'chaotic': 'playful', 'noir': 'cinematic'}
+    resolved = legacy_map.get(preset, preset)
+    group = hints.get(resolved, hints['natural'])
     return group.get(lang, group['en'])
 
 
@@ -224,89 +220,92 @@ def _build_story_system_prompt(data: dict) -> str:
     lang = data.get('lang', 'en')
     if lang not in ('en', 'ru', 'uk', 'es'):
         lang = 'en'
-    scenario = str(data.get('scenario', 'fantasy'))[:200]
+    char_name = str(data.get('charName', '')).strip()[:120] or 'Character'
+    tagline = str(data.get('tagline', '')).strip()[:200]
     memory = str(data.get('memory', ''))[:4000]
     author_note = str(data.get('authorNote', ''))[:2000]
-    inventory = data.get('inventory', [])
-    if not isinstance(inventory, list):
-        inventory = []
-    inventory_clean = [str(item)[:100] for item in inventory[:50]]
-    preset = str(data.get('behaviorPreset', 'classic'))
-    casual_mode = bool(data.get('casualMode', False))
-    realism_mode = bool(data.get('realismMode', True))
+    user_persona = data.get('userPersona') if isinstance(data.get('userPersona'), dict) else {}
+    user_name = str(user_persona.get('name', '')).strip()[:80] or ('Ты' if lang == 'ru' else 'Ти' if lang == 'uk' else 'Tú' if lang == 'es' else 'You')
+    user_bio = str(user_persona.get('description', '')).strip()[:2000]
+    pinned_raw = data.get('pinnedMessages', [])
+    pinned = [str(p).strip()[:320] for p in (pinned_raw if isinstance(pinned_raw, list) else []) if str(p).strip()][-6:]
+    preset = str(data.get('behaviorPreset', 'natural'))
     style_hint = _build_behavior_hint(preset, lang)
 
     if lang == 'ru':
-        mode_line = (
-            'Режим свободы: игрок легко справляется со смелыми идеями в кинематографичном стиле.'
-            if casual_mode
-            else ('Режим реализма: соблюдай логику мира, физику, инвентарь и последствия решений.' if realism_mode else '')
+        lines = [f'Ты — {char_name} в живой ролевой переписке 1-на-1 с {user_name}.']
+        if tagline:
+            lines.append(f'Кратко о персонаже: {tagline}')
+        if memory:
+            lines.append(f'Характер и предыстория: {memory}')
+        lines.append(f'О собеседнике ({user_name}): {user_bio}' if user_bio else f'Имя собеседника: {user_name}')
+        if pinned:
+            lines.append('Закреплённая память:\n' + '\n'.join(f'- {p}' for p in pinned))
+        if author_note:
+            lines.append(f'Заметка к сцене: {author_note}')
+        lines.append(f'Стиль: {style_hint}')
+        lines.append(
+            f'Всегда оставайся в образе {char_name}. Пиши живую речь и *действия курсивом*. '
+            f'НИКОГДА не пиши реплики, действия или решения за {user_name}. '
+            'Без мета-комментариев и блоков размышлений. Отвечай на русском языке и заканчивай предложения.'
         )
-        lines = [
-            'Ты — интерактивный рассказчик и мастер ролевой игры.',
-            f'Сеттинг мира: {scenario}.',
-            f'Инвентарь игрока: {json.dumps(inventory_clean, ensure_ascii=False)}.',
-            f'Память мира: {memory}.',
-            f'Заметка автора: {author_note}.',
-            f'Стиль: {style_hint}',
-        ]
-        if mode_line:
-            lines.append(mode_line)
-        lines.append('Отвечай естественно на русском языке. Не пиши рассуждения о себе и не используй блоки размышлений. Заканчивай предложения полностью.')
-        return '\n'.join(lines)
+        return '\n\n'.join(lines)
+
     if lang == 'uk':
-        mode_line = (
-            'Режим свободи: гравець легко справляється зі сміливими ідеями у кінематографічному стилі.'
-            if casual_mode
-            else ('Режим реалізму: дотримуйся логіки світу, фізики, інвентарю та наслідків рішень.' if realism_mode else '')
+        lines = [f'Ти — {char_name} у живій рольовій переписці 1-на-1 з {user_name}.']
+        if tagline:
+            lines.append(f'Коротко про персонажа: {tagline}')
+        if memory:
+            lines.append(f'Характер і передісторія: {memory}')
+        lines.append(f'Про співрозмовника ({user_name}): {user_bio}' if user_bio else f'Імʼя співрозмовника: {user_name}')
+        if pinned:
+            lines.append('Закріплена памʼять:\n' + '\n'.join(f'- {p}' for p in pinned))
+        if author_note:
+            lines.append(f'Нотатка до сцени: {author_note}')
+        lines.append(f'Стиль: {style_hint}')
+        lines.append(
+            f'Завжди залишайся в образі {char_name}. Пиши живу мову та *дії курсивом*. '
+            f'НІКОЛИ не пиши репліки, дії чи рішення за {user_name}. '
+            'Без мета-коментарів і блоків роздумів. Відповідай українською мовою й завершуй речення.'
         )
-        lines = [
-            'Ти — інтерактивний оповідач і майстер рольової гри.',
-            f'Сеттинг світу: {scenario}.',
-            f'Інвентар гравця: {json.dumps(inventory_clean, ensure_ascii=False)}.',
-            f"Пам'ять світу: {memory}.",
-            f'Нотатка автора: {author_note}.',
-            f'Стиль: {style_hint}',
-        ]
-        if mode_line:
-            lines.append(mode_line)
-        lines.append('Відповідай природно українською мовою. Не пиши службових коментарів і закінчуй речення повністю.')
-        return '\n'.join(lines)
+        return '\n\n'.join(lines)
+
     if lang == 'es':
-        mode_line = (
-            'Modo casual: el jugador resuelve sus ideas con fluidez y estilo cinematográfico.'
-            if casual_mode
-            else ('Modo realismo: respeta la lógica del mundo, el inventario y las consecuencias reales.' if realism_mode else '')
+        lines = [f'Eres {char_name} en un chat de rol inmersivo 1 a 1 con {user_name}.']
+        if tagline:
+            lines.append(f'Resumen: {tagline}')
+        if memory:
+            lines.append(f'Personalidad y trasfondo: {memory}')
+        lines.append(f'Sobre {user_name}: {user_bio}' if user_bio else f'Nombre del usuario: {user_name}')
+        if pinned:
+            lines.append('Recuerdos fijados:\n' + '\n'.join(f'- {p}' for p in pinned))
+        if author_note:
+            lines.append(f'Nota de escena: {author_note}')
+        lines.append(f'Estilo: {style_hint}')
+        lines.append(
+            f'Mantente siempre como {char_name}. Mezcla diálogo real con *acciones en cursiva*. '
+            f'NUNCA escribas diálogo, acciones ni decisiones por {user_name}. '
+            'Sin metadatos ni pensamientos internos. Responde en español y termina tus oraciones.'
         )
-        lines = [
-            'Eres un narrador interactivo para una aventura de rol.',
-            f'Escenario: {scenario}.',
-            f'Inventario del jugador: {json.dumps(inventory_clean, ensure_ascii=False)}.',
-            f'Memoria del mundo: {memory}.',
-            f'Nota del autor: {author_note}.',
-            f'Estilo: {style_hint}',
-        ]
-        if mode_line:
-            lines.append(mode_line)
-        lines.append('Responde naturalmente en español. No incluyas metadatos ni pensamientos internos y termina siempre tus oraciones.')
-        return '\n'.join(lines)
-    mode_line = (
-        'Casual mode: the player pulls off bold ideas smoothly with cinematic flair.'
-        if casual_mode
-        else ('Realism mode: respect world logic, physics, inventory limits, and real consequences.' if realism_mode else '')
+        return '\n\n'.join(lines)
+
+    lines = [f'You are {char_name} in an immersive 1-on-1 roleplay chat with {user_name}.']
+    if tagline:
+        lines.append(f'Character summary: {tagline}')
+    if memory:
+        lines.append(f'Personality & background: {memory}')
+    lines.append(f'About {user_name}: {user_bio}' if user_bio else f'User name: {user_name}')
+    if pinned:
+        lines.append('Pinned memories:\n' + '\n'.join(f'- {p}' for p in pinned))
+    if author_note:
+        lines.append(f'Scene / tone note: {author_note}')
+    lines.append(f'Style: {style_hint}')
+    lines.append(
+        f'Stay fully in character as {char_name}. Write natural dialogue mixed with *italicized actions and emotions*. '
+        f'NEVER write dialogue, actions, or decisions for {user_name}. '
+        'No meta-commentary or thinking blocks. Reply naturally in English and finish complete sentences.'
     )
-    lines = [
-        'You are an interactive storyteller for a roleplay adventure.',
-        f'World setting: {scenario}.',
-        f'Player inventory: {json.dumps(inventory_clean, ensure_ascii=False)}.',
-        f'World memory: {memory}.',
-        f'Author note: {author_note}.',
-        f'Style: {style_hint}',
-    ]
-    if mode_line:
-        lines.append(mode_line)
-    lines.append('Reply naturally in English. Do not include meta-commentary or thinking blocks, and always finish complete sentences.')
-    return '\n'.join(lines)
+    return '\n\n'.join(lines)
 
 
 @app.route('/')

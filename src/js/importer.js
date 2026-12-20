@@ -1,5 +1,5 @@
 /**
- * OdAI Character Importer & AI Character Creator.
+ * OdAI Character Importer & AI Character Creator (Character.AI / Chai compatible).
  */
 import { t } from './config.js';
 import { callDirectPrompt } from './providers.js';
@@ -44,9 +44,9 @@ export async function handleCAIUrlImport(rawInput, statusEl, onCreated) {
     const ch = data.character;
     const chat = createChatSession({
       title: ch.name || 'Imported Character',
+      tagline: ch.title && ch.title !== ch.name ? ch.title : '',
       scenarioKey: 'custom',
-      greeting: ch.greeting || `You meet ${ch.name || 'a stranger'}.`,
-      inventory: [],
+      greeting: ch.greeting || `*Looks over at {{user}}.* "Hey."`,
       memory: ch.memory || '',
       authorNote: ch.authorNote || '',
       avatarUrl: sanitizeImageUrl(ch.avatarUrl || ''),
@@ -69,26 +69,27 @@ export function handleCardFileImport(fileInput, statusEl, onCreated) {
       const parsed = JSON.parse(String(reader.result || '{}'));
       const data = parsed.data && typeof parsed.data === 'object' ? parsed.data : parsed;
       const name = String(data.name || data.char_name || 'Imported Character').trim().slice(0, 120);
+      const tagline = String(data.tagline || data.title || data.creator_notes || '').trim().split('\n')[0].slice(0, 140);
       const description = String(data.description || data.char_persona || '').trim();
       const personality = String(data.personality || '').trim();
       const scenario = String(data.scenario || data.world_scenario || '').trim();
       const greeting = String(
-        data.first_mes || data.char_greeting || data.greeting || `You meet ${name}.`,
+        data.first_mes || data.char_greeting || data.greeting || `*Turns toward {{user}}.* "So, you finally made it."`,
       ).trim();
       const avatarUrl = sanitizeImageUrl(data.avatar || data.avatarUrl || '');
 
-      const memoryParts = [`Character: ${name}.`];
+      const memoryParts = [`Name: ${name}.`];
       if (description) memoryParts.push(description);
       if (personality) memoryParts.push(`Personality: ${personality}`);
       if (scenario) memoryParts.push(`Scenario: ${scenario}`);
 
       const chat = createChatSession({
         title: name,
+        tagline,
         scenarioKey: 'custom',
         greeting,
-        inventory: [],
         memory: memoryParts.join('\n\n'),
-        authorNote: String(data.system_prompt || data.post_history_instructions || `Roleplay faithfully as ${name}.`).trim(),
+        authorNote: String(data.system_prompt || data.post_history_instructions || `Stay fully in character as ${name}.`).trim(),
         avatarUrl,
       });
 
@@ -111,12 +112,10 @@ function parseGeneratedCharacterJSON(rawText, charName, franchise) {
       const parsed = JSON.parse(rawText.slice(start, end + 1));
       if (parsed && typeof parsed === 'object') {
         return {
+          tagline: String(parsed.tagline || '').trim().slice(0, 140),
           greeting: String(parsed.greeting || '').trim(),
           memory: String(parsed.memory || '').trim(),
           authorNote: String(parsed.authorNote || '').trim(),
-          inventory: Array.isArray(parsed.inventory)
-            ? parsed.inventory.map((i) => String(i || '').trim()).filter(Boolean).slice(0, 6)
-            : [],
         };
       }
     } catch {
@@ -124,10 +123,10 @@ function parseGeneratedCharacterJSON(rawText, charName, franchise) {
     }
   }
   return {
-    greeting: rawText || `You encounter ${charName} in the world of ${franchise}.`,
+    tagline: franchise,
+    greeting: rawText || `*Looks up at {{user}}.* "Didn't expect to see you here."`,
     memory: `Franchise: ${franchise}. Character: ${charName}.`,
-    authorNote: `Stay faithful to ${charName}'s personality and the lore of ${franchise}.`,
-    inventory: [],
+    authorNote: `Stay fully in character as ${charName} from ${franchise}.`,
   };
 }
 
@@ -149,27 +148,26 @@ export async function handleAICharacterCreator({ titleInput, nameInput, situatio
 
   try {
     const systemPrompt =
-      `You are a creative roleplay worldbuilder. Generate a character setup strictly in JSON with keys: ` +
-      `"greeting" (vivid 2-4 sentence opening scene in ${targetLang}), ` +
-      `"memory" (concise lore & character personality in ${targetLang}), ` +
-      `"authorNote" (writing tone & voice tips in ${targetLang}), ` +
-      `"inventory" (array of 2-4 short fitting starting items in ${targetLang}). ` +
-      `Output ONLY valid JSON.`;
+      `You are creating a Character.AI style roleplay bot. Output ONLY valid JSON with keys: ` +
+      `"tagline" (short 4-7 word subtitle in ${targetLang}), ` +
+      `"greeting" (in-character opening message in ${targetLang} mixing *italicized actions* and spoken dialogue directly addressing {{user}}; never write actions for {{user}}), ` +
+      `"memory" (concise character personality, speech habits, background, and relationship hook with {{user}} in ${targetLang}), ` +
+      `"authorNote" (brief voice & RP tone guide in ${targetLang}).`;
 
     const userPrompt =
       `Franchise / World: ${franchise}\nCharacter: ${charName}` +
-      (situation ? `\nStarting situation: ${situation}` : '');
+      (situation ? `\nOpening situation: ${situation}` : '');
 
     const raw = await callDirectPrompt(systemPrompt, userPrompt);
     const data = parseGeneratedCharacterJSON(raw, charName, franchise);
 
     const chat = createChatSession({
-      title: `${charName} (${franchise})`,
+      title: charName,
+      tagline: data.tagline || franchise,
       scenarioKey: 'custom',
-      greeting: data.greeting || `You meet ${charName} in ${franchise}.`,
-      inventory: data.inventory,
+      greeting: data.greeting || `*Looks up at {{user}}.*`,
       memory: data.memory || `World: ${franchise}\nCharacter: ${charName}`,
-      authorNote: data.authorNote || `Roleplay faithfully as ${charName}.`,
+      authorNote: data.authorNote || `Stay fully in character as ${charName}.`,
     });
 
     setStatus(statusEl, t(state.language, 'aiCreatorSuccess'), 'ok');

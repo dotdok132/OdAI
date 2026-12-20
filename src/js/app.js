@@ -1,5 +1,5 @@
 /**
- * OdAI Application Entrypoint & Event Orchestrator.
+ * OdAI Application Entrypoint & Event Orchestrator (Character.AI / Chai Roleplay).
  */
 import { App as CapApp } from '@capacitor/app';
 import { t } from './config.js';
@@ -8,20 +8,17 @@ import {
   handleCAIUrlImport,
   handleCardFileImport,
 } from './importer.js';
-import { parseItemsFromAIText } from './prompts.js';
-import {
-  generateStoryReply,
-  testAIConnection,
-  validatePlayerAction,
-} from './providers.js';
-import { validateBackupPayload } from './security.js';
+import { generateStoryReply, testAIConnection } from './providers.js';
+import { sanitizeImageUrl, validateBackupPayload } from './security.js';
 import {
   createChatSession,
-  createScenarioChat,
+  createStarterCharacterChat,
   generateId,
+  getActiveChat,
+  getEffectiveUserName,
   loadStateFromStorage,
   persistActiveChat,
-  safeSetStorage,
+  resetActiveChat,
   saveStateToStorage,
   state,
   syncActiveChatToState,
@@ -42,11 +39,13 @@ import {
   populateGeminiModelOptions,
   renderChatsArchiveList,
   renderHeaderInfo,
-  renderInventory,
+  renderPinnedMemories,
   renderStoryFeed,
   setupTextareaFallbackResize,
+  showConfirmDialog,
   showToast,
   showView,
+  syncDrawerFromState,
   syncSettingsFormFromState,
   updateContextSliderLabel,
   updateUIState,
@@ -66,6 +65,15 @@ function restoreSettingsPreviewIfUnsaved() {
   refreshChatList();
 }
 
+function handleTogglePin(msgIndex) {
+  const msg = state.history[msgIndex];
+  if (!msg) return;
+  msg.pinned = !msg.pinned;
+  persistActiveChat();
+  renderPinnedMemories(handleTogglePin);
+  refreshFeed(false);
+}
+
 function refreshFeed(animateLast = false) {
   renderStoryFeed({
     animateLast,
@@ -76,10 +84,12 @@ function refreshFeed(animateLast = false) {
       msg.swipeIndex = nextSwipeIndex;
       msg.text = msg.swipes[nextSwipeIndex];
       persistActiveChat();
+      renderPinnedMemories(handleTogglePin);
       refreshFeed(false);
     },
     onSwipeRegenerate: (msgIndex) => handleSwipeRegenerate(msgIndex),
     onSaveEdit: (msgIndex, updatedText) => handleInlineMessageSave(msgIndex, updatedText),
+    onTogglePin: (msgIndex) => handleTogglePin(msgIndex),
   });
 }
 
@@ -95,7 +105,7 @@ export function switchChat(chatId) {
   syncActiveChatToState();
   saveStateToStorage();
   renderHeaderInfo();
-  renderInventory();
+  syncDrawerFromState(handleTogglePin);
   refreshFeed(false);
   updateUIState();
   showView('view-chat');
@@ -111,6 +121,7 @@ function handleInlineMessageSave(msgIndex, updatedText) {
   msg.swipeIndex = swipeIndex;
   msg.text = updatedText;
   persistActiveChat();
+  renderPinnedMemories(handleTogglePin);
   refreshFeed(false);
 }
 
@@ -124,7 +135,6 @@ async function handleSwipeRegenerate(msgIndex) {
   refreshFeed(false);
 
   try {
-    // Only pass context strictly BEFORE the message being regenerated
     const contextSlice = state.history.slice(0, msgIndex);
     const reply = await generateStoryReply(contextSlice);
     const swipes = Array.isArray(msg.swipes) && msg.swipes.length ? msg.swipes : [msg.text];
@@ -133,6 +143,7 @@ async function handleSwipeRegenerate(msgIndex) {
     msg.swipeIndex = swipes.length - 1;
     msg.text = reply;
     persistActiveChat();
+    renderPinnedMemories(handleTogglePin);
   } catch (err) {
     showToast(`${t(state.language, 'apiErrorPrefix')}${err?.message || 'Error'}`, 'error');
   } finally {
@@ -142,27 +153,18 @@ async function handleSwipeRegenerate(msgIndex) {
   }
 }
 
-async function handleSendAction(overrideText = null) {
+async function handleSendAction() {
   if (state.isGenerating) return;
-  const rawInput = (overrideText !== null ? overrideText : (elements.promptInput?.value || '')).trim();
+  const rawInput = (elements.promptInput?.value || '').trim();
   if (!rawInput) return;
 
   state.isGenerating = true;
   updateUIState();
 
   try {
-    if (overrideText === null) {
-      const realism = await validatePlayerAction(rawInput);
-      if (!realism.allowed) {
-        showToast(`${t(state.language, 'realismBlockedPrefix')}${realism.reason || ''}`, 'error');
-        state.isGenerating = false;
-        updateUIState();
-        return;
-      }
-      if (elements.promptInput) {
-        elements.promptInput.value = '';
-        elements.promptInput.style.height = '';
-      }
+    if (elements.promptInput) {
+      elements.promptInput.value = '';
+      elements.promptInput.style.height = '';
     }
 
     const userMsg = {
@@ -171,6 +173,7 @@ async function handleSendAction(overrideText = null) {
       text: rawInput,
       swipes: [rawInput],
       swipeIndex: 0,
+      pinned: false,
       timestamp: Date.now(),
     };
     state.history.push(userMsg);
@@ -184,21 +187,10 @@ async function handleSendAction(overrideText = null) {
       text: reply,
       swipes: [reply],
       swipeIndex: 0,
+      pinned: false,
       timestamp: Date.now(),
     };
     state.history.push(aiMsg);
-
-    const loot = parseItemsFromAIText(reply, state.language);
-    if (loot.length) {
-      for (const item of loot) {
-        if (!state.inventory.some((x) => x.toLowerCase() === item.toLowerCase())) {
-          state.inventory.push(item);
-          showToast(`${t(state.language, 'itemAddedPrefix')}${item}`, 'ok');
-        }
-      }
-      renderInventory();
-    }
-
     persistActiveChat();
     state.isGenerating = false;
     updateUIState();
@@ -222,6 +214,7 @@ function handleUndo() {
     elements.promptInput.value = popped.text;
   }
   persistActiveChat();
+  renderPinnedMemories(handleTogglePin);
   refreshFeed(false);
   updateUIState();
 }
@@ -237,27 +230,15 @@ async function handleContinue() {
       { type: 'user', text: t(state.language, 'continuePrompt') },
     ];
     const reply = await generateStoryReply(contextWithCue);
-    const aiMsg = {
+    state.history.push({
       id: generateId('msg'),
       type: 'ai',
       text: reply,
       swipes: [reply],
       swipeIndex: 0,
+      pinned: false,
       timestamp: Date.now(),
-    };
-    state.history.push(aiMsg);
-
-    const loot = parseItemsFromAIText(reply, state.language);
-    if (loot.length) {
-      for (const item of loot) {
-        if (!state.inventory.some((x) => x.toLowerCase() === item.toLowerCase())) {
-          state.inventory.push(item);
-          showToast(`${t(state.language, 'itemAddedPrefix')}${item}`, 'ok');
-        }
-      }
-      renderInventory();
-    }
-
+    });
     persistActiveChat();
     state.isGenerating = false;
     updateUIState();
@@ -293,15 +274,16 @@ async function handleRetry() {
         text: reply,
         swipes: [reply],
         swipeIndex: 0,
+        pinned: false,
         timestamp: Date.now(),
       });
     }
     persistActiveChat();
+    renderPinnedMemories(handleTogglePin);
     state.isGenerating = false;
     updateUIState();
     refreshFeed(true);
   } catch (err) {
-    // Original message and swipes remain intact on failure
     state.isGenerating = false;
     updateUIState();
     showToast(`${t(state.language, 'apiErrorPrefix')}${err?.message || 'Error'}`, 'error');
@@ -312,14 +294,41 @@ function handleErase() {
   if (state.isGenerating || !state.history.length) return;
   state.history.pop();
   persistActiveChat();
+  renderPinnedMemories(handleTogglePin);
   refreshFeed(false);
   updateUIState();
 }
 
+function resizeAvatarFileToDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Failed to read image'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('Invalid image'));
+      img.onload = () => {
+        const size = 256;
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        const scale = Math.max(size / img.width, size / img.height);
+        const w = img.width * scale;
+        const h = img.height * scale;
+        ctx.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
+        resolve(canvas.toDataURL('image/jpeg', 0.85));
+      };
+      img.src = String(reader.result || '');
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
 function exportBackupJson() {
   const payload = {
-    version: '2.0.0',
+    version: '2.1.0',
     exportedAt: new Date().toISOString(),
+    userPersona: state.userPersona,
     chats: state.chats,
     activeChatId: state.activeChatId,
     language: state.language,
@@ -333,11 +342,14 @@ function exportBackupJson() {
 }
 
 function exportCurrentChatTxt() {
+  const active = getActiveChat();
+  const charName = active?.title || t(state.language, 'masterName');
+  const userName = getEffectiveUserName();
   const lines = state.history.map((m) => {
-    const who = m.type === 'ai' ? t(state.language, 'masterName') : t(state.language, 'youName');
+    const who = m.type === 'ai' ? charName : userName;
     return `[${who}]\n${m.text}\n`;
   });
-  downloadFile(`odai-story-${new Date().toISOString().slice(0, 10)}.txt`, lines.join('\n'), 'text/plain;charset=utf-8');
+  downloadFile(`odai-chat-${new Date().toISOString().slice(0, 10)}.txt`, lines.join('\n'), 'text/plain;charset=utf-8');
 }
 
 function downloadFile(filename, content, mimeType) {
@@ -369,18 +381,12 @@ function saveSettingsFromForm() {
     groqModel: elements.groqModelSelect?.value || 'llama-3.3-70b-versatile',
     anthropicKey: (elements.anthropicKeyInput?.value || '').trim(),
     anthropicModel: elements.anthropicModelSelect?.value || 'claude-3-5-sonnet-20241022',
-    temperature: Math.max(0.1, Math.min(1.5, Number(elements.tempSlider?.value) || 0.8)),
-    contextLength: Math.max(4, Math.min(25, Math.round(Number(elements.contextSlider?.value) || 10))),
+    temperature: Math.max(0.1, Math.min(1.5, Number(elements.tempSlider?.value) || 0.85)),
+    contextLength: Math.max(4, Math.min(25, Math.round(Number(elements.contextSlider?.value) || 12))),
   };
 
-  if (elements.languageSelect) {
-    state.language = elements.languageSelect.value;
-    safeSetStorage('odai_language', state.language);
-  }
-  if (elements.themeSelect) {
-    state.theme = elements.themeSelect.value;
-    safeSetStorage('odai_theme', state.theme);
-  }
+  if (elements.languageSelect) state.language = elements.languageSelect.value;
+  if (elements.themeSelect) state.theme = elements.themeSelect.value;
   state.customColors = {
     bgPrimary: elements.customColorBg?.value || state.customColors.bgPrimary,
     bgSurface: elements.customColorSurface?.value || state.customColors.bgSurface,
@@ -448,7 +454,6 @@ function setupEventListeners() {
     showView('view-chat-list');
   });
 
-  // Close modal when clicking backdrop
   elements.scenarioModal?.addEventListener('click', (e) => {
     if (e.target === elements.scenarioModal) closeModal(elements.scenarioModal);
   });
@@ -479,35 +484,16 @@ function setupEventListeners() {
     }
   });
 
-  elements.dropdownInventoryBtn?.addEventListener('click', () => {
+  elements.dropdownCharacterBtn?.addEventListener('click', () => {
     closeDropdownMenu();
-    openSidebarDrawer();
+    syncDrawerFromState(handleTogglePin);
+    openSidebarDrawer('character');
   });
 
-  const toggleCasual = () => {
-    state.casualMode = !state.casualMode;
-    saveStateToStorage();
-    updateUIState();
-  };
-  elements.dropdownCasualToggle?.addEventListener('click', toggleCasual);
-  elements.dropdownCasualToggle?.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      toggleCasual();
-    }
-  });
-
-  const toggleRealism = () => {
-    state.realismMode = !state.realismMode;
-    saveStateToStorage();
-    updateUIState();
-  };
-  elements.dropdownRealismToggle?.addEventListener('click', toggleRealism);
-  elements.dropdownRealismToggle?.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      toggleRealism();
-    }
+  elements.dropdownPersonaBtn?.addEventListener('click', () => {
+    closeDropdownMenu();
+    syncDrawerFromState(handleTogglePin);
+    openSidebarDrawer('persona');
   });
 
   elements.dropdownScenariosBtn?.addEventListener('click', () => {
@@ -515,9 +501,24 @@ function setupEventListeners() {
     openModal(elements.scenarioModal);
   });
 
+  elements.dropdownResetBtn?.addEventListener('click', async () => {
+    closeDropdownMenu();
+    const active = getActiveChat();
+    const confirmed = await showConfirmDialog({
+      title: t(state.language, 'confirmResetChat'),
+      description: active?.title || '',
+      confirmLabel: t(state.language, 'resetBtn'),
+    });
+    if (confirmed) {
+      resetActiveChat();
+      renderPinnedMemories(handleTogglePin);
+      refreshFeed(false);
+      updateUIState();
+    }
+  });
+
   elements.dropdownBehaviorSelect?.addEventListener('change', (e) => {
     state.behaviorPreset = e.target.value;
-    safeSetStorage('odai_behavior_preset', state.behaviorPreset);
     saveStateToStorage();
   });
 
@@ -525,36 +526,25 @@ function setupEventListeners() {
   elements.sidebarBackdrop?.addEventListener('click', closeSidebarDrawer);
   elements.closeDrawerBtn?.addEventListener('click', closeSidebarDrawer);
 
-  // Inventory (delegated — zero inline onclick handlers)
-  elements.inventoryList?.addEventListener('click', (e) => {
-    const btn = e.target.closest('[data-remove-index]');
-    if (!btn) return;
-    const idx = parseInt(btn.dataset.removeIndex, 10);
-    if (!Number.isNaN(idx) && idx >= 0 && idx < state.inventory.length) {
-      state.inventory.splice(idx, 1);
-      persistActiveChat();
-      renderInventory();
-    }
+  // User Persona live inputs
+  elements.personaNameInput?.addEventListener('input', () => {
+    state.userPersona.name = elements.personaNameInput.value.trim().slice(0, 80);
+    saveStateToStorage();
+    renderHeaderInfo();
+    refreshFeed(false);
+  });
+  elements.personaBioInput?.addEventListener('input', () => {
+    state.userPersona.description = elements.personaBioInput.value.slice(0, 2000);
+    saveStateToStorage();
   });
 
-  const addInventoryItem = () => {
-    const val = (elements.newItemInput?.value || '').trim();
-    if (!val) return;
-    state.inventory.push(val);
-    if (elements.newItemInput) elements.newItemInput.value = '';
+  // Character Profile live inputs
+  elements.charTaglineInput?.addEventListener('input', () => {
+    state.tagline = elements.charTaglineInput.value.slice(0, 160);
     persistActiveChat();
-    renderInventory();
-  };
-  elements.addItemBtn?.addEventListener('click', addInventoryItem);
-  elements.newItemInput?.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      if (e.isComposing || e.keyCode === 229) return;
-      addInventoryItem();
-    }
+    renderHeaderInfo();
+    refreshChatList();
   });
-
-  // Memory & Author Note
   elements.memoryInput?.addEventListener('input', () => {
     state.memory = elements.memoryInput.value;
     persistActiveChat();
@@ -583,30 +573,60 @@ function setupEventListeners() {
   elements.retryBtn?.addEventListener('click', handleRetry);
   elements.eraseBtn?.addEventListener('click', handleErase);
 
-  // Scenario cards (single listener via direct binding — no double chat creation!)
+  // Starter character cards
   document.querySelectorAll('.scenario-card[data-scenario]').forEach((card) => {
     card.addEventListener('click', () => {
       const key = card.dataset.scenario;
-      const chat = createScenarioChat(key, state.language);
+      const chat = createStarterCharacterChat(key, state.language);
       closeModal(elements.scenarioModal);
       refreshChatList();
       switchChat(chat.id);
     });
   });
 
-  // Custom starting prompt
+  // Custom character avatar upload (resized to compact JPEG data URL)
+  elements.customCharAvatarBtn?.addEventListener('click', () => elements.customCharAvatarFile?.click());
+  elements.customCharAvatarFile?.addEventListener('change', async () => {
+    const file = elements.customCharAvatarFile.files?.[0];
+    if (!file) return;
+    try {
+      const dataUrl = await resizeAvatarFileToDataUrl(file);
+      if (elements.customCharAvatar) elements.customCharAvatar.value = dataUrl;
+    } catch {
+      showToast('Could not load image', 'error');
+    } finally {
+      elements.customCharAvatarFile.value = '';
+    }
+  });
+
+  // Create custom character
   elements.startCustomBtn?.addEventListener('click', () => {
-    const prompt = (elements.customPromptInput?.value || '').trim();
-    if (!prompt) return;
+    const name = (elements.customCharName?.value || '').trim();
+    if (!name) {
+      showToast(t(state.language, 'customCharNeedName'), 'error');
+      elements.customCharName?.focus();
+      return;
+    }
+    const tagline = (elements.customCharTagline?.value || '').trim();
+    const avatarUrl = sanitizeImageUrl((elements.customCharAvatar?.value || '').trim());
+    const bio = (elements.customCharBio?.value || '').trim();
+    const greeting = (elements.customCharGreeting?.value || '').trim()
+      || `*Turns to look at {{user}}.* "Hey."`;
+
     const chat = createChatSession({
-      title: t(state.language, 'customWorldTitle'),
+      title: name,
+      tagline,
       scenarioKey: 'custom',
-      greeting: prompt,
-      inventory: [],
-      memory: '',
+      greeting,
+      memory: bio,
       authorNote: '',
+      avatarUrl,
     });
-    if (elements.customPromptInput) elements.customPromptInput.value = '';
+    if (elements.customCharName) elements.customCharName.value = '';
+    if (elements.customCharTagline) elements.customCharTagline.value = '';
+    if (elements.customCharAvatar) elements.customCharAvatar.value = '';
+    if (elements.customCharBio) elements.customCharBio.value = '';
+    if (elements.customCharGreeting) elements.customCharGreeting.value = '';
     closeModal(elements.scenarioModal);
     refreshChatList();
     switchChat(chat.id);
@@ -768,6 +788,7 @@ function setupEventListeners() {
           validated.chats.some((c) => c.id === validated.activeChatId)
             ? validated.activeChatId
             : validated.chats[0]?.id || null;
+        if (validated.userPersona) state.userPersona = validated.userPersona;
         if (validated.language) state.language = validated.language;
         if (validated.theme) state.theme = validated.theme;
         syncActiveChatToState();
@@ -775,7 +796,7 @@ function setupEventListeners() {
         applyTheme(state.theme);
         applyI18n(state.language);
         renderHeaderInfo();
-        renderInventory();
+        syncDrawerFromState(handleTogglePin);
         refreshChatList();
         refreshFeed(false);
         updateUIState();
@@ -860,7 +881,7 @@ function init() {
   setupTextareaFallbackResize();
   setupEventListeners();
   renderHeaderInfo();
-  renderInventory();
+  syncDrawerFromState(handleTogglePin);
   refreshChatList();
   refreshFeed(false);
   updateUIState();
