@@ -12,6 +12,14 @@ android/app/build/
 android/build/
 android/.gradle/
 *.tmp
+*.apk
+*.keystore
+*.jks
+keystore.properties
+test_screenshots/
+test-results/
+test_report.json
+generated_media/
 apply_*.py
 fix_*.py
 remove_*.py

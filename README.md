@@ -1,104 +1,64 @@
 <p align="center">
-  <img src="logo.png" width="128" height="128" alt="OdAI Emblem Logo" style="border-radius: 50%;">
-  <h1 align="center">OdAI — Interactive AI RPG & Roleplay Adventure</h1>
+  <img src="public/logo.png" width="128" height="128" alt="OdAI Emblem Logo" style="border-radius: 50%;">
+  <h1 align="center">OdAI — Interactive AI Roleplay & Story Adventure</h1>
 </p>
 
 <p align="center">
+  <a href="https://dotdok132.github.io/OdAI/"><img src="https://img.shields.io/badge/GitHub%20Pages-Live-10b981?style=for-the-badge&logo=github&logoColor=white" alt="GitHub Pages"></a>
   <a href="https://od-ai.vercel.app/"><img src="https://img.shields.io/badge/Web%20App-od--ai.vercel.app-10b981?style=for-the-badge&logo=vercel&logoColor=white" alt="Live Demo"></a>
   <a href="https://github.com/dotdok132/OdAI/releases/latest"><img src="https://img.shields.io/badge/Android%20APK-Download-059669?style=for-the-badge&logo=android&logoColor=white" alt="Android APK"></a>
 </p>
 
-<p align="center">
-  <a href="https://github.com/dotdok132/OdAI/releases/latest"><img src="https://img.shields.io/github/v/release/dotdok132/OdAI?color=10b981&label=Release" alt="Release"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green.svg" alt="License"></a>
-  <a href="https://github.com/dotdok132/OdAI"><img src="https://img.shields.io/badge/Speed-100%25%20Vanilla%20JS-blueviolet" alt="Performance"></a>
-</p>
+**OdAI** is a fast, lightweight interactive AI roleplay and text adventure app for Web (PWA) and Android (Capacitor).
 
-**OdAI** is an ultra-fast, lightweight, interactive AI roleplay and text adventure game application for Android and Web browsers, inspired by Character.AI, JanitorAI, and SillyTavern.
+## Features
 
----
+- **Multi-Provider AI Engine**: Google Gemini, OpenRouter, Groq, Anthropic Claude, OpenAI-compatible local APIs (Ollama / LM Studio), and optional `g4f` Python backend.
+- **Roleplay Tools**: World Memory, Author Notes, Inventory tracking (with multilingual item detection), Behavior Presets, Casual / Realism modes, message swipes, inline editing, Undo / Retry / Erase.
+- **AI Character Creator & Importer**: Generate character profiles from any franchise + character name, import `.json` character cards (V1/V2), or import via Character.AI (through the Python backend).
+- **4 Languages**: English, Español, Українська, Русский.
+- **6 Built-in Themes + Custom Theme Picker**: Onyx Dark, Emerald, Purple, Crimson, Amber, Light Parchment, and Custom colors.
+- **Offline-Ready PWA**: Bundled `marked` + `DOMPurify` (zero external runtime CDN dependencies), service worker caching, and safe Markdown sanitization.
 
-## 🌐 Live Web App
+## Architecture
 
-Play OdAI directly in your browser without installing anything:
-👉 **[https://od-ai.vercel.app/](https://od-ai.vercel.app/)**
+- `src/js/config.js` — scenarios, behavior presets, themes, model fallbacks, and complete i18n dictionaries.
+- `src/js/security.js` — XSS-safe Markdown rendering, URL validation, and backup normalization.
+- `src/js/state.js` — state management and safe `localStorage` persistence.
+- `src/js/prompts.js` — unified prompt builder, reasoning-tag sanitizer, and item extractor.
+- `src/js/providers.js` — LLM provider adapters and connection tester.
+- `src/js/importer.js` — AI Character Creator, Character.AI URL importer, and JSON card importer.
+- `src/js/ui.js` — theme engine, i18n binder, accessible modals/drawer, and safe DOM rendering.
+- `src/js/app.js` — application entrypoint and event orchestrator.
+- `server.py` — optional Flask backend serving built `dist/` assets, `g4f` endpoints, and SSRF-hardened Character.AI import.
 
----
+## Development & Testing
 
-## 🌟 Key Highlights & Features
-
-- **✨ Auto-Generate AI Bot by Title & Character Name**:
-  - Simply enter any franchise title (e.g. *Cyberpunk 2077*, *Naruto*, *Witcher 3*, *Marvel*, *Bleach*) and character name (e.g. *Judy Alvarez*, *Kakashi*, *Geralt*).
-  - AI automatically researches the plot lore, world rules, personality, speech patterns, and generates an immersive starter scene!
-
-- **⚡ Behavior Presets**:
-  - Switch between response styles on the fly:
-    - **⚡ Concise & No-Fluff (Лаконичный и Без Воды)**: Direct 1-2 sentence replies without recap filler.
-    - **⚔️ Strict & Hardcore**: Realistic, challenging consequences.
-    - **💖 Romantic & Emotional**: Deep emotional resonance and sensory detail.
-    - **🎭 Classic Master**: Balanced roleplay experience.
-    - **🌌 Dark Fantasy / 🌀 Chaotic / 🔎 Noir**.
-
-- **🤖 Universal Multi-Provider AI Engine (With Auto-Failover)**:
-  - **Google Gemini API**: Dynamic model discovery & automatic fallback chain (`gemini-2.5-flash`, `gemini-2.0-flash`, `gemini-1.5-flash`, `gemini-1.5-pro`).
-  - **OpenRouter API**: Access 100+ AI models (Claude 3.5, DeepSeek R1, Llama 3.3 70B, Qwen).
-  - **Local AI Models**: Connect to local Ollama / LM Studio instances on your PC.
-  - **g4f (GPT4Free) Python Backend**: Free model server option.
-
-- **🌐 Multilingual i18n Engine (4 Languages)**:
-  - 🇬🇧 **English**
-  - 🇪🇸 **Español**
-  - 🇺🇦 **Українська**
-  - 🇷🇺 **Русский**
-  - Complete UI dictionary, starter scenarios, and localized system prompts.
-
-- **🎲 Roleplay (RP) & RPG Mechanics**:
-  - Standard Roleplay syntax formatting (`*actions*`, `(OOC notes)`, `"dialogue"`).
-  - 3D d20 Dice Roll Mechanics with **Casual Mode (God Mode)**.
-  - World Memory (Remember) & Author Notes.
-  - Character.AI character card import (`.json` & direct links).
-
-- **🎨 Modern Theme Engine & Desktop Polish**:
-  - 6 Curated Themes: **Emerald**, **Cyberpunk**, **Gothic**, **Classic**, **Midnight**, **Goth-Dark**.
-  - Floating centered 1200px card container layout on PC screens (`min-width >= 960px`) with smooth rounded corners (`18px border-radius`).
-  - Theme-adaptive dynamic action buttons.
-
----
-
-## ⚡ Free AI Setup (No Credit Cards Required)
-
-1. **Google Gemini API (Recommended - 100% Free, Zero Cards, Zero Server)**:
-   - Get a free API key from [aistudio.google.com](https://aistudio.google.com/).
-   - Paste key into OdAI Settings for instant high-speed access to Gemini models with zero server overhead!
-
-2. **OpenRouter API (Free Tier)**:
-   - Access free models via [OpenRouter.ai](https://openrouter.ai/).
-
-3. **Local LLMs (Ollama / LM Studio)**:
-   - Run models locally on your PC and point OdAI to `http://localhost:11434/v1` or `http://localhost:1234/v1`.
-
----
-
-## 🚀 Quick Start & Development
-
-### Web Bundle Build
 ```bash
 npm install
-npm run build
+npm run dev          # Vite dev server (proxies /api -> http://localhost:8080)
+npm run build        # Production build to dist/
+npm run test:unit    # Node unit tests
+npm run test:e2e     # Playwright browser E2E tests
 ```
 
-### Build Android APK
+## Optional Python Backend (Docker)
+
 ```bash
+docker build -t odai .
+docker run -p 8080:8080 odai
+```
+
+## Android Build (Capacitor)
+
+```bash
+npm run build
 npx cap sync android
 cd android && ./gradlew assembleRelease
 ```
 
----
+Provide signing credentials via environment variables (`ODAI_KEYSTORE_PATH`, `ODAI_KEYSTORE_PASSWORD`, `ODAI_KEY_ALIAS`, `ODAI_KEY_PASSWORD`) or an untracked `android/app/keystore.properties` file.
 
-## 📱 Prebuilt Android APK
-The compiled Android release APK is available under [GitHub Releases](https://github.com/dotdok132/OdAI/releases/latest).
+## License
 
----
-
-## 📜 License
-MIT License. Created with ❤️ for AI roleplay enthusiasts.
+MIT License.

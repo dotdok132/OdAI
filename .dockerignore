@@ -1,0 +1,16 @@
+.git
+node_modules
+dist
+android
+tests
+*.apk
+*.keystore
+*.jks
+keystore.properties
+__pycache__
+*.pyc
+test_*
+generated_media
+*.png
+*.md
+.env*

@@ -4,282 +4,352 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#09090b">
+  <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <title>OdAI - Interactive AI Adventure</title>
-  <meta name="description" content="Interactive AI text adventure with Realism Guard and Inventory System.">
+  <title>OdAI — Interactive AI Roleplay</title>
+  <meta name="description" content="Fast interactive AI roleplay and text adventure with World Memory, Inventory, and multi-provider LLM support.">
   <link rel="icon" type="image/png" href="logo.png">
   <link rel="apple-touch-icon" href="logo.png">
   <link rel="manifest" href="manifest.json">
   <link rel="stylesheet" href="/src/css/styles.css">
 </head>
 <body>
+  <!-- Hidden SVG Sprite Sheet (deduplicated semantic symbols) -->
+  <svg xmlns="http://www.w3.org/2000/svg" class="svg-sprite" aria-hidden="true">
+    <defs>
+      <symbol id="icon-settings" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="3"/>
+        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+      </symbol>
+      <symbol id="icon-plus" viewBox="0 0 24 24">
+        <line x1="12" y1="5" x2="12" y2="19"/>
+        <line x1="5" y1="12" x2="19" y2="12"/>
+      </symbol>
+      <symbol id="icon-arrow-left" viewBox="0 0 24 24">
+        <line x1="19" y1="12" x2="5" y2="12"/>
+        <polyline points="12 19 5 12 12 5"/>
+      </symbol>
+      <symbol id="icon-maximize" viewBox="0 0 24 24">
+        <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/>
+      </symbol>
+      <symbol id="icon-more-vertical" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="2"/>
+        <circle cx="12" cy="5" r="2"/>
+        <circle cx="12" cy="19" r="2"/>
+      </symbol>
+      <symbol id="icon-bag" viewBox="0 0 24 24">
+        <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/>
+        <line x1="3" y1="6" x2="21" y2="6"/>
+        <path d="M16 10a4 4 0 0 1-8 0"/>
+      </symbol>
+      <symbol id="icon-star" viewBox="0 0 24 24">
+        <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+      </symbol>
+      <symbol id="icon-shield" viewBox="0 0 24 24">
+        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+      </symbol>
+      <symbol id="icon-globe" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="10"/>
+        <line x1="2" y1="12" x2="22" y2="12"/>
+        <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
+      </symbol>
+      <symbol id="icon-download" viewBox="0 0 24 24">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+        <polyline points="7 10 12 15 17 10"/>
+        <line x1="12" y1="15" x2="12" y2="3"/>
+      </symbol>
+      <symbol id="icon-upload" viewBox="0 0 24 24">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+        <polyline points="17 8 12 3 7 8"/>
+        <line x1="12" y1="3" x2="12" y2="15"/>
+      </symbol>
+      <symbol id="icon-user" viewBox="0 0 24 24">
+        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+        <circle cx="12" cy="7" r="4"/>
+      </symbol>
+      <symbol id="icon-x" viewBox="0 0 24 24">
+        <line x1="18" y1="6" x2="6" y2="18"/>
+        <line x1="6" y1="6" x2="18" y2="18"/>
+      </symbol>
+      <symbol id="icon-pin" viewBox="0 0 24 24">
+        <line x1="12" y1="17" x2="12" y2="22"/>
+        <path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6a3 3 0 0 0-6 0v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z"/>
+      </symbol>
+      <symbol id="icon-edit" viewBox="0 0 24 24">
+        <path d="M12 20h9"/>
+        <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>
+      </symbol>
+      <symbol id="icon-play" viewBox="0 0 24 24">
+        <polygon points="5 3 19 12 5 21 5 3"/>
+      </symbol>
+      <symbol id="icon-undo" viewBox="0 0 24 24">
+        <path d="M9 14 4 9l5-5"/>
+        <path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5v0a5.5 5.5 0 0 1-5.5 5.5H11"/>
+      </symbol>
+      <symbol id="icon-refresh" viewBox="0 0 24 24">
+        <path d="M21.5 2v6h-6"/>
+        <path d="M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/>
+      </symbol>
+      <symbol id="icon-delete" viewBox="0 0 24 24">
+        <path d="M20 5H9l-7 7 7 7h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2Z"/>
+        <line x1="18" y1="9" x2="12" y2="15"/>
+        <line x1="12" y1="9" x2="18" y2="15"/>
+      </symbol>
+      <symbol id="icon-send" viewBox="0 0 24 24">
+        <line x1="22" y1="2" x2="11" y2="13"/>
+        <polygon points="22 2 15 22 11 13 2 9 22 2"/>
+      </symbol>
+      <symbol id="icon-sword" viewBox="0 0 24 24">
+        <path d="M14.5 17.5 3 6V3h3l11.5 11.5"/>
+        <path d="m13 19 6-6"/>
+        <path d="M16 16 20 20"/>
+        <path d="M19 21 21 19"/>
+      </symbol>
+      <symbol id="icon-server" viewBox="0 0 24 24">
+        <rect x="2" y="2" width="20" height="8" rx="2"/>
+        <rect x="2" y="14" width="20" height="8" rx="2"/>
+        <line x1="6" y1="6" x2="6.01" y2="6"/>
+        <line x1="6" y1="18" x2="6.01" y2="18"/>
+      </symbol>
+      <symbol id="icon-lifebuoy" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="10"/>
+        <path d="m4.93 4.93 4.24 4.24"/>
+        <path d="m14.83 9.17 4.24-4.24"/>
+        <path d="m14.83 14.83 4.24 4.24"/>
+        <path d="m9.17 14.83-4.24 4.24"/>
+        <circle cx="12" cy="12" r="4"/>
+      </symbol>
+      <symbol id="icon-search" viewBox="0 0 24 24">
+        <circle cx="11" cy="11" r="8"/>
+        <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+      </symbol>
+      <symbol id="icon-file-up" viewBox="0 0 24 24">
+        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+        <polyline points="14 2 14 8 20 8"/>
+        <line x1="12" y1="18" x2="12" y2="12"/>
+        <polyline points="9 15 12 12 15 15"/>
+      </symbol>
+      <symbol id="icon-file-text" viewBox="0 0 24 24">
+        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+        <polyline points="14 2 14 8 20 8"/>
+        <line x1="16" y1="13" x2="8" y2="13"/>
+        <line x1="16" y1="17" x2="8" y2="17"/>
+      </symbol>
+      <symbol id="icon-chevron-down" viewBox="0 0 24 24">
+        <polyline points="6 9 12 15 18 9"/>
+      </symbol>
+      <symbol id="icon-droplet" viewBox="0 0 24 24">
+        <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/>
+      </symbol>
+    </defs>
+  </svg>
+
   <div class="tablet-layout">
 
-  <!-- View: Chat List (Main Screen) -->
-  <div id="view-chat-list" class="view-screen active">
-    <header class="app-header">
-      <div class="logo-container" style="display:flex; align-items:center; gap:0.5rem;">
-        <img src="logo.png" class="header-logo-icon" alt="OdAI Logo">
-        <span class="logo-title">OdAI</span>
+    <!-- View: Chat List (Main Screen) -->
+    <div id="view-chat-list" class="view-screen active">
+      <header class="app-header">
+        <div class="logo-container">
+          <img src="logo.png" class="header-logo-icon" alt="OdAI Logo">
+          <h1 class="logo-title">OdAI</h1>
+        </div>
+        <div class="header-actions">
+          <button type="button" class="btn-icon" id="main-settings-btn" title="Settings" aria-label="Settings" data-i18n-title="settingsTitleBtn">
+            <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-settings"></use></svg>
+          </button>
+        </div>
+      </header>
+
+      <div class="chats-archive-list" id="main-chats-list">
+        <!-- Rendered dynamically -->
       </div>
-      <div class="header-actions">
-        <button class="btn-icon" id="main-settings-btn" title="Settings" aria-label="Settings" data-i18n-title="settingsTitleBtn">
-          <svg width="18" height="18" viewBox="0 0 24 24"><use href="#icon-0"></use></svg>
-        </button>
-      </div>
-    </header>
-    
-    <div class="chats-archive-list" id="main-chats-list" style="padding: 1rem; overflow-y: auto; flex: 1;">
-      <!-- Rendered dynamically -->
+
+      <button type="button" class="fab-new-chat" id="fab-new-chat-btn" aria-label="New Adventure" title="New Adventure" data-i18n-title="newAdventureTitle">
+        <svg class="icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-plus"></use></svg>
+      </button>
     </div>
-    
-    <button class="fab-new-chat" id="fab-new-chat-btn" aria-label="New Adventure">
-      <svg width="24" height="24" viewBox="0 0 24 24"><use href="#icon-1"></use></svg>
-    </button>
-    
 
-  </div>
+    <!-- View: Active Chat Screen -->
+    <div id="view-chat" class="view-screen">
+      <header class="app-header">
+        <div class="cai-header-left">
+          <button type="button" class="btn-icon" id="back-to-list-btn" title="Back to chats" aria-label="Back to chats" data-i18n-title="backToChatsTitle">
+            <svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-arrow-left"></use></svg>
+          </button>
 
-  <!-- View: Active Chat Screen -->
-  <div id="view-chat" class="view-screen">
-    <!-- Top App Header — Chat Screen -->
-    <header class="app-header">
-      <div class="cai-header-left">
-        <button class="btn-icon" id="back-to-list-btn" title="Back to chats" aria-label="Back to chats" data-i18n-title="backToChatsTitle" style="margin-right: 0.25rem;">
-          <svg width="20" height="20" viewBox="0 0 24 24"><use href="#icon-2"></use></svg>
-        </button>
-
-        <div class="cai-character-profile" id="header-character-profile">
-          <div class="cai-avatar-wrapper">
-            <div class="cai-avatar-img" id="header-avatar-img">AI</div>
-            <div class="cai-avatar-status"></div>
-          </div>
-          <div class="cai-character-info">
-            <div class="cai-character-name" id="header-character-name">OdAI Master</div>
-            <div class="cai-character-sub" id="header-character-sub" data-i18n="interactiveDM">Interactive Dungeon Master</div>
+          <div class="cai-character-profile" id="header-character-profile">
+            <div class="cai-avatar-wrapper">
+              <div class="cai-avatar-img" id="header-avatar-img">AI</div>
+              <div class="cai-avatar-status"></div>
+            </div>
+            <div class="cai-character-info">
+              <div class="cai-character-name" id="header-character-name">OdAI Storyteller</div>
+              <div class="cai-character-sub" id="header-character-sub" data-i18n="interactiveDM">Interactive AI Storyteller</div>
+            </div>
           </div>
         </div>
-      </div>
 
-      <div class="header-actions">
-        <!-- Fullscreen Toggle Button -->
-        <button class="btn-icon" id="fullscreen-toggle-btn" title="True Fullscreen Mode" aria-label="Toggle Fullscreen">
-          <svg width="18" height="18" viewBox="0 0 24 24"><use href="#icon-3"></use></svg>
-        </button>
-
-        <!-- 3-Dots Menu Button -->
-        <button class="btn-icon" id="chat-menu-btn" title="Chat Menu" aria-label="Chat Menu" aria-haspopup="true" aria-expanded="false" aria-controls="chat-dropdown-menu" data-i18n-title="chatMenuTitle">
-          <svg width="20" height="20" viewBox="0 0 24 24"><use href="#icon-4"></use></svg>
-        </button>
-        
-        <!-- Chat Dropdown Menu (hidden by default) -->
-        <div class="chat-dropdown-menu" id="chat-dropdown-menu">
-          <button class="dropdown-item" id="dropdown-inventory-btn">
-             <svg width="16" height="16" viewBox="0 0 24 24"><use href="#icon-5"></use></svg>
-             <span data-i18n="inventoryTitle">Inventory & Memory</span>
+        <div class="header-actions">
+          <button type="button" class="btn-icon" id="fullscreen-toggle-btn" title="Toggle Fullscreen" aria-label="Toggle Fullscreen" data-i18n-title="fullscreenTitle">
+            <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-maximize"></use></svg>
           </button>
-          <div class="dropdown-item" id="dropdown-casual-toggle" style="justify-content: space-between;" role="switch" tabindex="0" aria-checked="false">
-            <span style="display:flex; align-items:center; gap:0.5rem;"><svg width="16" height="16" viewBox="0 0 24 24"><use href="#icon-6"></use></svg> <span data-i18n="casualModeLabel">Casual Mode (Always Succeed)</span></span>
-            <div class="toggle-wrapper" id="casual-toggle" style="padding:0; border:none; background:transparent;"><div class="toggle-switch"></div></div>
-          </div>
-          <div class="dropdown-item" id="dropdown-realism-toggle" style="justify-content: space-between;" role="switch" tabindex="0" aria-checked="true">
-            <span style="display:flex; align-items:center; gap:0.5rem;"><svg width="16" height="16" viewBox="0 0 24 24"><use href="#icon-7"></use></svg> <span data-i18n="realismGuard">Realism Guard</span></span>
-            <div class="toggle-wrapper active" id="realism-toggle" style="padding:0; border:none; background:transparent;"><div class="toggle-switch"></div></div>
-          </div>
-          <div class="dropdown-item" id="dropdown-dnd-toggle" style="justify-content: space-between;" role="switch" tabindex="0" aria-checked="false">
-            <span style="display:flex; align-items:center; gap:0.5rem;"><svg width="16" height="16" viewBox="0 0 24 24"><use href="#icon-8"></use></svg> <span data-i18n="dndModeLabel">⚔️ D&D 5e Mode (HP & Combat Rolls)</span></span>
-            <div class="toggle-wrapper" id="dnd-toggle" style="padding:0; border:none; background:transparent;"><div class="toggle-switch"></div></div>
-          </div>
-          <button class="dropdown-item" id="dropdown-scenarios-btn">
-             <svg width="16" height="16" viewBox="0 0 24 24"><use href="#icon-9"></use></svg>
-             <span data-i18n="changeScenario">Change World</span>
+
+          <button type="button" class="btn-icon" id="chat-menu-btn" title="Chat Menu" aria-label="Chat Menu" aria-haspopup="true" aria-expanded="false" aria-controls="chat-dropdown-menu" data-i18n-title="chatMenuTitle">
+            <svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-more-vertical"></use></svg>
           </button>
-          <button class="dropdown-item" id="pwa-install-btn" style="display: none; color: var(--accent-color); font-weight: 600;">
-             <svg width="16" height="16" viewBox="0 0 24 24"><use href="#icon-10"></use></svg>
-             <span data-i18n="pwaInstallBtn">📲 Install App (PWA)</span>
-          </button>
-          <div class="dropdown-section-title">
-            <svg width="14" height="14" viewBox="0 0 24 24"><use href="#icon-11"></use></svg>
-            <span data-i18n="behaviorPresetLabel">Behavior & Persona</span>
-          </div>
-          <select class="dropdown-select" id="dropdown-behavior-select">
-            <option value="classic" data-i18n="behaviorClassic">🎭 Classic DM (Классический)</option>
-            <option value="concise" data-i18n="behaviorConcise">⚡ Concise & No-Fluff (Лаконичный)</option>
-            <option value="strict" data-i18n="behaviorStrict">⚔️ Strict & Hardcore (Строгий)</option>
-            <option value="romantic" data-i18n="behaviorRomantic">💖 Romantic & Emotional (Романтик)</option>
-            <option value="dark" data-i18n="behaviorDark">🌌 Dark & Grimdark (Мрачный)</option>
-            <option value="chaotic" data-i18n="behaviorChaotic">🌀 Chaotic & Wild (Хаотичный)</option>
-            <option value="noir" data-i18n="behaviorNoir">🔎 Cynical Noir (Нуар)</option>
-          </select>
-        </div>
-      </div>
-    </header>
 
-  <!-- Main Container -->
-  <div class="app-container">
-
-    <!-- Sidebar backdrop overlay for tap-to-close on mobile -->
-    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
-
-    <!-- Sidebar Drawer: Inventory & Memory Pins -->
-    <aside class="sidebar-drawer collapsed" id="sidebar-drawer">
-      <div class="drawer-header">
-        <span class="drawer-title">
-          <svg width="16" height="16" viewBox="0 0 24 24"><use href="#icon-12"></use></svg>
-          <span data-i18n="inventoryTitle">Inventory & Memory</span>
-        </span>
-        <button class="btn-icon" id="close-drawer-btn">
-          <svg width="14" height="14" viewBox="0 0 24 24"><use href="#icon-13"></use></svg>
-        </button>
-      </div>
-
-      <div class="drawer-content">
-        <!-- Inventory Section -->
-        <div class="inventory-section">
-          <div class="section-label">
-            <span data-i18n="inventoryItemsLabel">Inventory Items</span>
-            <span id="item-count-label">3 items</span>
-          </div>
-          <ul class="inventory-list" id="inventory-list">
-            <!-- Dynamic items rendered here -->
-          </ul>
-          <div class="add-item-box">
-            <input type="text" class="input-sm" id="new-item-input" placeholder="Add item (e.g., Torch)..." data-i18n-ph="addItemPlaceholder">
-            <button class="btn-icon" id="add-item-btn">
-              <svg width="14" height="14" viewBox="0 0 24 24"><use href="#icon-14"></use></svg>
+          <!-- Chat Dropdown Menu -->
+          <div class="chat-dropdown-menu" id="chat-dropdown-menu" role="menu">
+            <button type="button" class="dropdown-item" id="dropdown-inventory-btn" role="menuitem">
+              <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-bag"></use></svg>
+              <span data-i18n="inventoryTitle">Inventory &amp; Memory</span>
             </button>
+            <div class="dropdown-item dropdown-toggle-row" id="dropdown-casual-toggle" role="switch" tabindex="0" aria-checked="false">
+              <span class="dropdown-toggle-label">
+                <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-star"></use></svg>
+                <span data-i18n="casualModeLabel">Casual Mode (Always Succeed)</span>
+              </span>
+              <div class="toggle-wrapper" id="casual-toggle"><div class="toggle-switch"></div></div>
+            </div>
+            <div class="dropdown-item dropdown-toggle-row" id="dropdown-realism-toggle" role="switch" tabindex="0" aria-checked="true">
+              <span class="dropdown-toggle-label">
+                <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-shield"></use></svg>
+                <span data-i18n="realismGuard">Realism Guard</span>
+              </span>
+              <div class="toggle-wrapper active" id="realism-toggle"><div class="toggle-switch"></div></div>
+            </div>
+            <button type="button" class="dropdown-item" id="dropdown-scenarios-btn" role="menuitem">
+              <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-globe"></use></svg>
+              <span data-i18n="changeScenario">Change World</span>
+            </button>
+            <button type="button" class="dropdown-item pwa-install-item" id="pwa-install-btn" role="menuitem" style="display: none;">
+              <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-download"></use></svg>
+              <span data-i18n="pwaInstallBtn">Install App (PWA)</span>
+            </button>
+            <label class="dropdown-section-title" for="dropdown-behavior-select">
+              <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-user"></use></svg>
+              <span data-i18n="behaviorPresetLabel">Behavior &amp; Persona</span>
+            </label>
+            <select class="dropdown-select" id="dropdown-behavior-select" aria-label="Behavior and persona preset">
+              <option value="classic" data-i18n="behaviorClassic">Classic Storyteller</option>
+              <option value="concise" data-i18n="behaviorConcise">Concise &amp; No-Fluff</option>
+              <option value="strict" data-i18n="behaviorStrict">Strict &amp; Realistic</option>
+              <option value="romantic" data-i18n="behaviorRomantic">Romantic &amp; Emotional</option>
+              <option value="dark" data-i18n="behaviorDark">Dark &amp; Grim</option>
+              <option value="chaotic" data-i18n="behaviorChaotic">Chaotic &amp; Wild</option>
+              <option value="noir" data-i18n="behaviorNoir">Cynical Noir</option>
+            </select>
           </div>
         </div>
+      </header>
 
-        <!-- Memory / Remember Section -->
-        <div class="inventory-section">
-          <div class="section-label">
-            <span style="display: flex; align-items: center; gap: 4px;">
-              <svg width="14" height="14" viewBox="0 0 24 24"><use href="#icon-15"></use></svg>
-              <span data-i18n="worldMemoryLabel">World Memory</span>
+      <!-- Main Container -->
+      <div class="app-container">
+        <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+
+        <!-- Sidebar Drawer: Inventory & Memory -->
+        <aside class="sidebar-drawer collapsed" id="sidebar-drawer" aria-label="Inventory and world memory">
+          <div class="drawer-header">
+            <span class="drawer-title">
+              <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-bag"></use></svg>
+              <span data-i18n="inventoryTitle">Inventory &amp; Memory</span>
             </span>
-          </div>
-          <div class="memory-box">
-            <textarea class="memory-textarea" id="memory-input" placeholder="Key facts for AI to remember..." data-i18n-ph="memoryPlaceholder"></textarea>
-          </div>
-        </div>
-
-        <!-- Author's Note Section -->
-        <div class="inventory-section">
-          <div class="section-label">
-            <span style="display: flex; align-items: center; gap: 4px;">
-              <svg width="14" height="14" viewBox="0 0 24 24"><use href="#icon-16"></use></svg>
-              <span data-i18n="writingStyleLabel">Writing Style & Tone</span>
-            </span>
-          </div>
-          <div class="memory-box">
-            <textarea class="memory-textarea" id="author-note-input" placeholder="e.g., Dark fantasy, immersive prose..." data-i18n-ph="authorNotePlaceholder"></textarea>
-          </div>
-        </div>
-      </div>
-    </aside>
-
-    <!-- Main Story Viewport -->
-    <main class="story-viewport">
-      <!-- D&D 5e Combat & Stat HUD Bar -->
-      <div class="dnd-hud-bar" id="dnd-hud-bar" style="display: none;">
-        <div class="dnd-hud-stats">
-          <div class="dnd-stat-card dnd-player-card">
-            <div class="dnd-stat-header">
-              <span class="dnd-stat-title">💚 <span data-i18n="dndPlayerHp">Player HP</span></span>
-              <span class="dnd-hp-text" id="dnd-player-hp-text">24/24</span>
-            </div>
-            <div class="dnd-hp-bar-bg">
-              <div class="dnd-hp-bar-fill dnd-player-hp-fill" id="dnd-player-hp-fill" style="width: 100%;"></div>
-            </div>
+            <button type="button" class="btn-icon" id="close-drawer-btn" aria-label="Close drawer">
+              <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-x"></use></svg>
+            </button>
           </div>
 
-          <div class="dnd-stat-card dnd-enemy-card" id="dnd-enemy-card">
-            <div class="dnd-stat-header">
-              <span class="dnd-stat-title">⚔️ <span id="dnd-enemy-name">Enemy HP</span></span>
-              <span class="dnd-hp-text" id="dnd-enemy-hp-text">30/30</span>
+          <div class="drawer-content">
+            <div class="inventory-section">
+              <div class="section-label">
+                <span data-i18n="inventoryItemsLabel">Inventory Items</span>
+                <span id="item-count-label">0 items</span>
+              </div>
+              <ul class="inventory-list" id="inventory-list"></ul>
+              <div class="add-item-box">
+                <label for="new-item-input" class="visually-hidden" data-i18n="addItemPlaceholder">Add item</label>
+                <input type="text" class="input-sm" id="new-item-input" placeholder="Add item (e.g., Torch)..." data-i18n-ph="addItemPlaceholder">
+                <button type="button" class="btn-icon" id="add-item-btn" aria-label="Add item">
+                  <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-plus"></use></svg>
+                </button>
+              </div>
             </div>
-            <div class="dnd-hp-bar-bg">
-              <div class="dnd-hp-bar-fill dnd-enemy-hp-fill" id="dnd-enemy-hp-fill" style="width: 100%;"></div>
+
+            <div class="inventory-section">
+              <label for="memory-input" class="section-label section-label-flex">
+                <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-pin"></use></svg>
+                <span data-i18n="worldMemoryLabel">World Memory</span>
+              </label>
+              <div class="memory-box">
+                <textarea class="memory-textarea" id="memory-input" placeholder="Key facts for AI to remember..." data-i18n-ph="memoryPlaceholder"></textarea>
+              </div>
+            </div>
+
+            <div class="inventory-section">
+              <label for="author-note-input" class="section-label section-label-flex">
+                <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-edit"></use></svg>
+                <span data-i18n="writingStyleLabel">Writing Style &amp; Tone</span>
+              </label>
+              <div class="memory-box">
+                <textarea class="memory-textarea" id="author-note-input" placeholder="e.g., Dark fantasy, immersive prose..." data-i18n-ph="authorNotePlaceholder"></textarea>
+              </div>
             </div>
           </div>
-        </div>
+        </aside>
 
-        <div class="dnd-actions-bar">
-          <button class="dnd-btn dnd-attack-btn" id="dnd-attack-btn" title="Attack Enemy (d20 + Damage)">
-            ⚔️ <span data-i18n="dndAttackBtn">Attack</span>
-          </button>
-          <div class="dnd-dice-group">
-            <button class="dnd-dice-btn" data-dice="4">d4</button>
-            <button class="dnd-dice-btn" data-dice="6">d6</button>
-            <button class="dnd-dice-btn" data-dice="8">d8</button>
-            <button class="dnd-dice-btn" data-dice="10">d10</button>
-            <button class="dnd-dice-btn" data-dice="12">d12</button>
+        <!-- Main Story Viewport -->
+        <main class="story-viewport">
+          <div class="story-feed" id="story-feed" aria-live="polite"></div>
+
+          <!-- Typing Indicator -->
+          <div class="typing-indicator" id="typing-indicator" style="display: none;">
+            <div class="typing-indicator-bubble">
+              <div class="typing-indicator-avatar">AI</div>
+              <div class="typing-indicator-dots">
+                <div class="typing-dot"></div>
+                <div class="typing-dot"></div>
+                <div class="typing-dot"></div>
+                <span class="typing-status-text" id="typing-status-text" data-i18n="aiGenerating">AI is writing...</span>
+              </div>
+            </div>
           </div>
-          <button class="dnd-btn dnd-heal-btn" id="dnd-heal-btn" title="Rest / Heal (1d8+CON)">
-            ❤️ <span data-i18n="dndHealBtn">Heal</span>
-          </button>
-        </div>
-      </div>
 
-      <div class="story-feed" id="story-feed">
-        <!-- Chat bubbles appended dynamically -->
-      </div>
+          <!-- Bottom Action Dock -->
+          <div class="action-dock">
+            <div class="action-toolbar">
+              <div class="story-tools">
+                <button type="button" class="btn-tool" id="continue-btn" title="Continue story" data-i18n-title="continueBtn">
+                  <svg class="icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-play"></use></svg>
+                  <span data-i18n="continueBtn">Continue</span>
+                </button>
+                <button type="button" class="btn-tool" id="undo-btn" title="Undo last turn" data-i18n-title="undoBtn">
+                  <svg class="icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-undo"></use></svg>
+                  <span data-i18n="undoBtn">Undo</span>
+                </button>
+                <button type="button" class="btn-tool" id="retry-btn" title="Regenerate response" data-i18n-title="retryBtn">
+                  <svg class="icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-refresh"></use></svg>
+                  <span data-i18n="retryBtn">Retry</span>
+                </button>
+                <button type="button" class="btn-tool" id="erase-btn" title="Erase last message" data-i18n-title="eraseBtn">
+                  <svg class="icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-delete"></use></svg>
+                  <span data-i18n="eraseBtn">Erase</span>
+                </button>
+              </div>
+            </div>
 
-      <!-- Typing Indicator -->
-      <div class="typing-indicator" id="typing-indicator" style="display: none;">
-        <div class="typing-indicator-bubble">
-          <div class="typing-indicator-avatar">DM</div>
-          <div class="typing-indicator-dots">
-            <div class="typing-dot"></div>
-            <div class="typing-dot"></div>
-            <div class="typing-dot"></div>
-            <span class="typing-status-text" id="typing-status-text" data-i18n="aiGenerating">AI is creating continuation...</span>
+            <form class="input-row" id="chat-input-form">
+              <label for="prompt-input" class="visually-hidden" data-i18n="inputPlaceholder">Message</label>
+              <textarea class="prompt-textarea" id="prompt-input" rows="1" placeholder="Type a message... *action* or (OOC note)" data-i18n-ph="inputPlaceholder"></textarea>
+              <button type="submit" class="send-btn" id="send-btn">
+                <span data-i18n="sendBtn">Send</span>
+                <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-send"></use></svg>
+              </button>
+            </form>
           </div>
-        </div>
+        </main>
       </div>
-
-      <!-- Bottom Action Dock -->
-      <div class="action-dock">
-        <div class="action-toolbar">
-
-          <div class="story-tools">
-            <button class="btn-tool" id="roll-d20-btn" title="Force roll d20">
-              <svg width="12" height="12" viewBox="0 0 24 24"><use href="#icon-17"></use></svg>
-              <span id="d20-btn-label">d20</span>
-            </button>
-            <button class="btn-tool" id="continue-btn" title="Continue story / Remain silent">
-              <svg width="12" height="12" viewBox="0 0 24 24"><use href="#icon-18"></use></svg>
-              <span data-i18n="continueBtn">Continue</span>
-            </button>
-            <button class="btn-tool" id="undo-btn" title="Undo last move">
-              <svg width="12" height="12" viewBox="0 0 24 24"><use href="#icon-19"></use></svg>
-              <span data-i18n="undoBtn">Undo</span>
-            </button>
-            <button class="btn-tool" id="retry-btn" title="Regenerate response">
-              <svg width="12" height="12" viewBox="0 0 24 24"><use href="#icon-20"></use></svg>
-              <span data-i18n="retryBtn">Retry</span>
-            </button>
-            <button class="btn-tool" id="erase-btn" title="Erase last message">
-              <svg width="12" height="12" viewBox="0 0 24 24"><use href="#icon-21"></use></svg>
-              <span data-i18n="eraseBtn">Erase</span>
-            </button>
-          </div>
-        </div>
-
-        <div class="input-row">
-          <textarea class="prompt-textarea" id="prompt-input" rows="1" placeholder="Type a message... *action* or (OOC note)" data-i18n-ph="inputPlaceholder"></textarea>
-          <button class="send-btn" id="send-btn">
-            <span data-i18n="sendBtn">Send</span>
-            <svg width="18" height="18" viewBox="0 0 24 24"><use href="#icon-22"></use></svg>
-          </button>
-        </div>
-      </div>
-    </main>
-
-  </div>
-  </div> <!-- End of view-chat -->
+    </div> <!-- End of view-chat -->
   </div> <!-- End of tablet-layout -->
 
   <!-- Scenario Selector Modal -->
@@ -287,139 +357,132 @@
     <div class="modal-box">
       <div class="modal-header">
         <h2 class="modal-title" id="scenario-modal-title" data-i18n="scenarioModalTitle">Choose Your World</h2>
-        <button class="close-btn" id="close-scenario-modal">
-          <svg width="16" height="16" viewBox="0 0 24 24"><use href="#icon-23"></use></svg>
+        <button type="button" class="close-btn" id="close-scenario-modal" aria-label="Close">
+          <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-x"></use></svg>
         </button>
       </div>
 
       <div class="scenario-grid">
-        <div class="scenario-card" data-scenario="fantasy">
+        <button type="button" class="scenario-card" data-scenario="fantasy">
           <div class="scenario-icon">
-            <svg width="24" height="24" viewBox="0 0 24 24"><use href="#icon-24"></use></svg>
+            <svg class="icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-sword"></use></svg>
           </div>
           <div class="scenario-title" data-i18n="scenFantasyTitle">Medieval Fantasy</div>
-          <div class="scenario-desc" data-i18n="scenFantasyDesc">Knights, ancient ruins, magic, and dark dungeons.</div>
-        </div>
+          <div class="scenario-desc" data-i18n="scenFantasyDesc">Knights, ancient ruins, magic, and dark realms.</div>
+        </button>
 
-        <div class="scenario-card" data-scenario="cyberpunk">
+        <button type="button" class="scenario-card" data-scenario="cyberpunk">
           <div class="scenario-icon">
-            <svg width="24" height="24" viewBox="0 0 24 24"><use href="#icon-25"></use></svg>
+            <svg class="icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-server"></use></svg>
           </div>
           <div class="scenario-title" data-i18n="scenCyberpunkTitle">Cyberpunk Netrunner</div>
           <div class="scenario-desc" data-i18n="scenCyberpunkDesc">Neon alleys, neural implants, and megacorporations.</div>
-        </div>
+        </button>
 
-        <div class="scenario-card" data-scenario="zombie">
+        <button type="button" class="scenario-card" data-scenario="zombie">
           <div class="scenario-icon">
-            <svg width="24" height="24" viewBox="0 0 24 24"><use href="#icon-26"></use></svg>
+            <svg class="icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-lifebuoy"></use></svg>
           </div>
           <div class="scenario-title" data-i18n="scenZombieTitle">Zombie Apocalypse</div>
-          <div class="scenario-desc" data-i18n="scenZombieDesc">Scavenge supplies and fight off hordes of infected.</div>
-        </div>
+          <div class="scenario-desc" data-i18n="scenZombieDesc">Scavenge supplies and survive the silent streets.</div>
+        </button>
 
-        <div class="scenario-card" data-scenario="detective">
+        <button type="button" class="scenario-card" data-scenario="detective">
           <div class="scenario-icon">
-            <svg width="24" height="24" viewBox="0 0 24 24"><use href="#icon-27"></use></svg>
+            <svg class="icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-search"></use></svg>
           </div>
           <div class="scenario-title" data-i18n="scenDetectiveTitle">Noir Detective</div>
           <div class="scenario-desc" data-i18n="scenDetectiveDesc">Rainy streets, dark secrets, and investigations.</div>
-        </div>
-      </div>
-
-      <div style="display: flex; flex-direction: column; gap: 0.5rem;">
-        <label for="custom-prompt-input" style="font-size: 0.82rem; color: var(--text-muted);" data-i18n="customPromptLabel">Or enter custom starting prompt:</label>
-        <textarea class="input-sm" id="custom-prompt-input" rows="2" placeholder="You wake up in a quiet tavern with no memory of how you got here..." data-i18n-ph="customPromptPlaceholder"></textarea>
-        <button class="btn-primary" id="start-custom-btn" style="align-self: flex-end;" data-i18n="startCustomBtn">Start Custom World</button>
-      </div>
-
-      <!-- AI Character Creator by Title & Name -->
-      <div class="ai-bot-creator-box" style="display: flex; flex-direction: column; gap: 0.65rem; padding: 0.85rem; background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); margin-top: 0.5rem;">
-        <label style="font-size: 0.85rem; font-weight: 700; color: var(--accent-color); display: flex; align-items: center; gap: 6px;">
-          <svg width="18" height="18" viewBox="0 0 24 24"><use href="#icon-28"></use></svg>
-          <span data-i18n="aiCreatorTitle">✨ Auto-Generate AI Bot by Title & Character</span>
-        </label>
-        <div style="font-size: 0.78rem; color: var(--text-muted);" data-i18n="aiCreatorSub">
-          Enter franchise title and character name — AI will load plot lore, personality, and start an interactive story!
-        </div>
-
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem;">
-          <div>
-            <label style="font-size: 0.75rem; color: var(--text-muted);" data-i18n="franchiseTitleLabel">Franchise / Title:</label>
-            <input type="text" class="input-sm" id="ai-creator-title" placeholder="Cyberpunk 2077, Naruto, Witcher 3..." style="width: 100%;">
-          </div>
-          <div>
-            <label style="font-size: 0.75rem; color: var(--text-muted);" data-i18n="charNameLabel">Character Name:</label>
-            <input type="text" class="input-sm" id="ai-creator-name" placeholder="Judy Alvarez, Kakashi, Geralt..." style="width: 100%;">
-          </div>
-        </div>
-
-        <div>
-          <label style="font-size: 0.75rem; color: var(--text-muted);" data-i18n="starterScenarioLabel">Starting Situation (Optional):</label>
-          <input type="text" class="input-sm" id="ai-creator-situation" placeholder="Meeting in Afterlife bar, Training ground 7..." style="width: 100%;">
-        </div>
-
-        <button class="btn-primary" id="ai-creator-submit-btn" style="width: 100%; justify-content: center; padding: 0.55rem; font-size: 0.85rem; display: flex; align-items: center; gap: 0.4rem; border-radius: var(--radius-sm);">
-          <svg width="16" height="16" viewBox="0 0 24 24"><use href="#icon-29"></use></svg>
-          <span data-i18n="aiCreatorBtn">✨ Generate & Start Bot</span>
         </button>
-        <div id="ai-creator-status" style="font-size: 0.78rem; color: var(--accent-color); display: none; text-align: center; font-weight: 600;"></div>
       </div>
 
-      <!-- Character.AI URL Importer & Standalone Card Import -->
-      <div style="display: flex; flex-direction: column; gap: 0.5rem; padding-top: 0.75rem; border-top: 1px solid var(--border-subtle);">
-        <label style="font-size: 0.85rem; font-weight: 600; color: var(--accent-secondary); display: flex; align-items: center; gap: 6px;">
-          <svg width="16" height="16" viewBox="0 0 24 24"><use href="#icon-30"></use></svg>
+      <div class="modal-section">
+        <label for="custom-prompt-input" class="form-label" data-i18n="customPromptLabel">Or enter custom starting prompt:</label>
+        <textarea class="input-sm" id="custom-prompt-input" rows="2" placeholder="You wake up in a quiet tavern with no memory of how you got here..." data-i18n-ph="customPromptPlaceholder"></textarea>
+        <button type="button" class="btn-primary modal-align-end" id="start-custom-btn" data-i18n="startCustomBtn">Start Custom World</button>
+      </div>
+
+      <!-- AI Character Creator -->
+      <div class="ai-bot-creator-box">
+        <div class="ai-creator-heading">
+          <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-star"></use></svg>
+          <span data-i18n="aiCreatorTitle">Auto-Generate AI Character</span>
+        </div>
+        <div class="ai-creator-sub" data-i18n="aiCreatorSub">
+          Enter franchise title and character name — AI will generate lore, personality, and an opening scene.
+        </div>
+
+        <div class="form-row-2col">
+          <div class="form-group">
+            <label for="ai-creator-title" class="form-label-sm" data-i18n="franchiseTitleLabel">Franchise / Title:</label>
+            <input type="text" class="input-sm" id="ai-creator-title" placeholder="Cyberpunk 2077, Witcher 3..." data-i18n-ph="franchiseTitlePh">
+          </div>
+          <div class="form-group">
+            <label for="ai-creator-name" class="form-label-sm" data-i18n="charNameLabel">Character Name:</label>
+            <input type="text" class="input-sm" id="ai-creator-name" placeholder="Judy Alvarez, Geralt..." data-i18n-ph="charNamePh">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="ai-creator-situation" class="form-label-sm" data-i18n="starterScenarioLabel">Starting Situation (Optional):</label>
+          <input type="text" class="input-sm" id="ai-creator-situation" placeholder="Meeting at the tavern, neon rooftop..." data-i18n-ph="starterScenarioPh">
+        </div>
+
+        <button type="button" class="btn-primary flex-center-gap full-width-btn" id="ai-creator-submit-btn">
+          <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-star"></use></svg>
+          <span data-i18n="aiCreatorBtn">Generate &amp; Start Character</span>
+        </button>
+        <div id="ai-creator-status" class="ai-creator-status" aria-live="polite" style="display: none;"></div>
+      </div>
+
+      <!-- Character.AI URL Importer & Card JSON Import -->
+      <div class="modal-section modal-divider">
+        <label for="cai-import-input" class="cai-import-heading">
+          <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-upload"></use></svg>
           <span data-i18n="caiTitle">Import Character from Character.AI / Card</span>
         </label>
-        <div style="display: flex; gap: 0.4rem;">
-          <input type="text" class="input-sm" id="cai-import-input" placeholder="Paste c.ai link (https://character.ai/chat/...)" data-i18n-ph="caiPlaceholder" style="flex: 1;">
-          <button class="btn-primary" id="cai-import-btn" style="padding: 0.4rem 0.85rem; font-size: 0.82rem; white-space: nowrap;" data-i18n="caiBtn">
-            Import
-          </button>
+        <div class="inline-row">
+          <input type="text" class="input-sm" id="cai-import-input" placeholder="Paste c.ai link (https://character.ai/chat/...)" data-i18n-ph="caiPlaceholder">
+          <button type="button" class="btn-primary nowrap-btn" id="cai-import-btn" data-i18n="caiBtn">Import</button>
         </div>
-        <div style="margin-top: 0.75rem; width: 100%;">
+        <div class="cai-file-row">
           <input type="file" id="cai-file-input" accept=".json" style="display: none;">
-          <button class="btn-secondary flex-center-gap" id="cai-file-btn" style="width: 100%; padding: 0.65rem 1rem; font-size: 0.82rem; justify-content: center; border-radius: var(--radius-sm);">
-            <svg width="16" height="16" viewBox="0 0 24 24"><use href="#icon-31"></use></svg>
+          <button type="button" class="btn-secondary flex-center-gap full-width-btn" id="cai-file-btn">
+            <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-file-up"></use></svg>
             <span data-i18n="caiFileBtn">Load Card File (.json)</span>
           </button>
         </div>
-        <div id="cai-import-status" style="font-size: 0.78rem; color: var(--text-muted); display: none;"></div>
+        <div id="cai-import-status" class="cai-import-status" aria-live="polite" style="display: none;"></div>
       </div>
     </div>
   </div>
 
-  <!-- Fullscreen Vertical Accordion Settings Page -->
+  <!-- Fullscreen Settings Page -->
   <div class="fullscreen-page" id="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title">
-    <!-- Top Navigation Header -->
     <header class="fullscreen-header">
-      <button class="btn-icon" id="close-settings-modal" style="width: auto; gap: 0.35rem; padding: 0.35rem 0.65rem; border-radius: var(--radius-sm);">
-        <svg width="18" height="18" viewBox="0 0 24 24"><use href="#icon-32"></use></svg>
+      <button type="button" class="btn-icon header-back-btn" id="close-settings-modal">
+        <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-arrow-left"></use></svg>
         <span data-i18n="backBtn">Back</span>
       </button>
-      <h2 class="fullscreen-title" id="settings-modal-title" data-i18n="settingsTitle">AI & Connection Settings</h2>
-      <button class="btn-primary custom-save-btn" id="save-settings-btn" style="width: auto; padding: 0.4rem 0.95rem; font-size: 0.85rem;" data-i18n="saveBtn">
-        Save
-      </button>
+      <h2 class="fullscreen-title" id="settings-modal-title" data-i18n="settingsTitle">AI &amp; Connection Settings</h2>
+      <button type="button" class="btn-primary custom-save-btn" id="save-settings-btn" data-i18n="saveBtn">Save</button>
     </header>
 
-    <!-- Scrollable Vertical Accordion List -->
     <div class="settings-list-container">
-
-      <!-- Accordion Item: Language Selector -->
+      <!-- Language Selector -->
       <div class="settings-accordion-item">
-        <div class="settings-accordion-header">
+        <button type="button" class="settings-accordion-header" aria-expanded="false">
           <div class="accordion-title-group">
-            <svg width="18" height="18" viewBox="0 0 24 24"><use href="#icon-33"></use></svg>
+            <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-globe"></use></svg>
             <span class="accordion-title" data-i18n="languageLabel">Interface Language</span>
           </div>
-          <svg class="accordion-chevron" width="16" height="16" viewBox="0 0 24 24"><use href="#icon-34"></use></svg>
-        </div>
+          <svg class="icon accordion-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-chevron-down"></use></svg>
+        </button>
         <div class="settings-accordion-content">
           <div class="settings-group">
-            <label for="language-select" class="settings-label" data-i18n="selectLanguageLabel">Choose Interface & Story Language:</label>
+            <label for="language-select" class="settings-label" data-i18n="selectLanguageLabel">Choose Interface &amp; Story Language:</label>
             <select class="input-sm custom-dark-select" id="language-select">
-              <option value="en" selected>English (Default)</option>
+              <option value="en" selected>English</option>
               <option value="es">Español</option>
               <option value="uk">Українська</option>
               <option value="ru">Русский</option>
@@ -428,15 +491,15 @@
         </div>
       </div>
 
-      <!-- Accordion Item: Theme Selector & Custom Theme Engine -->
+      <!-- Theme Selector & Custom Theme Engine -->
       <div class="settings-accordion-item">
-        <div class="settings-accordion-header">
+        <button type="button" class="settings-accordion-header" aria-expanded="false">
           <div class="accordion-title-group">
-            <svg width="18" height="18" viewBox="0 0 24 24"><use href="#icon-35"></use></svg>
-            <span class="accordion-title" data-i18n="themeLabel">Theme & Appearance</span>
+            <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-droplet"></use></svg>
+            <span class="accordion-title" data-i18n="themeLabel">Theme &amp; Appearance</span>
           </div>
-          <svg class="accordion-chevron" width="16" height="16" viewBox="0 0 24 24"><use href="#icon-36"></use></svg>
-        </div>
+          <svg class="icon accordion-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-chevron-down"></use></svg>
+        </button>
         <div class="settings-accordion-content">
           <div class="settings-group">
             <label for="theme-select" class="settings-label" data-i18n="selectThemeLabel">Select Color Theme:</label>
@@ -451,55 +514,51 @@
             </select>
           </div>
 
-          <!-- Custom Theme Color Pickers Box -->
-          <div class="custom-theme-box" id="custom-theme-box" style="display: none; margin-top: 0.75rem; padding-top: 0.75rem; border-top: 1px solid var(--border-subtle);">
-            <div style="display: flex; flex-direction: column; gap: 0.6rem;">
-              <div style="display: flex; justify-content: space-between; align-items: center;">
-                <label style="font-size: 0.82rem; color: var(--text-secondary);" data-i18n="customBgPrimary">Main Background</label>
-                <input type="color" id="custom-color-bg" value="#09090b" style="border: none; width: 36px; height: 28px; background: transparent; cursor: pointer; border-radius: 4px;">
-              </div>
-              <div style="display: flex; justify-content: space-between; align-items: center;">
-                <label style="font-size: 0.82rem; color: var(--text-secondary);" data-i18n="customBgSurface">Surface & Cards</label>
-                <input type="color" id="custom-color-surface" value="#121215" style="border: none; width: 36px; height: 28px; background: transparent; cursor: pointer; border-radius: 4px;">
-              </div>
-              <div style="display: flex; justify-content: space-between; align-items: center;">
-                <label style="font-size: 0.82rem; color: var(--text-secondary);" data-i18n="customAccent">Accent Color</label>
-                <input type="color" id="custom-color-accent" value="#10b981" style="border: none; width: 36px; height: 28px; background: transparent; cursor: pointer; border-radius: 4px;">
-              </div>
-              <div style="display: flex; justify-content: space-between; align-items: center;">
-                <label style="font-size: 0.82rem; color: var(--text-secondary);" data-i18n="customText">Text Color</label>
-                <input type="color" id="custom-color-text" value="#e4e4e7" style="border: none; width: 36px; height: 28px; background: transparent; cursor: pointer; border-radius: 4px;">
-              </div>
+          <div class="custom-theme-box" id="custom-theme-box" style="display: none;">
+            <div class="color-picker-row">
+              <label for="custom-color-bg" class="color-picker-label" data-i18n="customBgPrimary">Main Background</label>
+              <input type="color" id="custom-color-bg" class="color-picker-input" value="#09090b">
+            </div>
+            <div class="color-picker-row">
+              <label for="custom-color-surface" class="color-picker-label" data-i18n="customBgSurface">Surface &amp; Cards</label>
+              <input type="color" id="custom-color-surface" class="color-picker-input" value="#121215">
+            </div>
+            <div class="color-picker-row">
+              <label for="custom-color-accent" class="color-picker-label" data-i18n="customAccent">Accent Color</label>
+              <input type="color" id="custom-color-accent" class="color-picker-input" value="#10b981">
+            </div>
+            <div class="color-picker-row">
+              <label for="custom-color-text" class="color-picker-label" data-i18n="customText">Text Color</label>
+              <input type="color" id="custom-color-text" class="color-picker-input" value="#e4e4e7">
             </div>
           </div>
         </div>
       </div>
 
-
-      <!-- Accordion Item: Backup & Export -->
+      <!-- Backup & Export -->
       <div class="settings-accordion-item">
-        <div class="settings-accordion-header">
+        <button type="button" class="settings-accordion-header" aria-expanded="false">
           <div class="accordion-title-group">
-            <svg width="18" height="18" viewBox="0 0 24 24"><use href="#icon-37"></use></svg>
-            <span class="accordion-title" data-i18n="backupTitle">Backup & Export</span>
+            <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-upload"></use></svg>
+            <span class="accordion-title" data-i18n="backupTitle">Backup &amp; Export</span>
           </div>
-          <svg class="accordion-chevron" width="16" height="16" viewBox="0 0 24 24"><use href="#icon-38"></use></svg>
-        </div>
+          <svg class="icon accordion-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-chevron-down"></use></svg>
+        </button>
         <div class="settings-accordion-content">
           <div class="settings-group">
-            <label class="settings-label" data-i18n="backupSub">Save and restore game data</label>
-            <div class="backup-actions-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(105px, 1fr)); gap: 0.5rem; width: 100%;">
-              <button class="btn-secondary flex-center-gap" id="export-json-btn" style="padding: 0.55rem 0.5rem; font-size: 0.8rem; justify-content: center; width: 100%;">
-                <svg width="15" height="15" viewBox="0 0 24 24"><use href="#icon-39"></use></svg>
+            <div class="settings-label" data-i18n="backupSub">Save and restore game data</div>
+            <div class="backup-actions-grid">
+              <button type="button" class="btn-secondary flex-center-gap full-width-btn" id="export-json-btn">
+                <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-download"></use></svg>
                 <span data-i18n="exportJson">Export JSON</span>
               </button>
-              <button class="btn-secondary flex-center-gap" id="export-txt-btn" style="padding: 0.55rem 0.5rem; font-size: 0.8rem; justify-content: center; width: 100%;">
-                <svg width="15" height="15" viewBox="0 0 24 24"><use href="#icon-40"></use></svg>
+              <button type="button" class="btn-secondary flex-center-gap full-width-btn" id="export-txt-btn">
+                <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-file-text"></use></svg>
                 <span data-i18n="exportTxt">Export Text</span>
               </button>
               <input type="file" id="import-backup-file" accept=".json" style="display: none;">
-              <button class="btn-secondary flex-center-gap" id="import-backup-btn" style="padding: 0.55rem 0.5rem; font-size: 0.8rem; justify-content: center; width: 100%;">
-                <svg width="15" height="15" viewBox="0 0 24 24"><use href="#icon-41"></use></svg>
+              <button type="button" class="btn-secondary flex-center-gap full-width-btn" id="import-backup-btn">
+                <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-upload"></use></svg>
                 <span data-i18n="importBackup">Import Backup</span>
               </button>
             </div>
@@ -507,311 +566,238 @@
         </div>
       </div>
 
-      
       <div class="settings-group-header" data-i18n="aiProvidersTitle">AI Providers (Select Active)</div>
 
-      <!-- Accordion Item 1: Google Gemini -->
+      <!-- Provider 1: Google Gemini -->
       <div class="accordion-item active" data-provider="gemini">
-        <div class="accordion-header">
+        <button type="button" class="accordion-header" aria-expanded="true">
           <div class="accordion-title-row">
-            <span class="accordion-icon">⚡</span>
+            <span class="accordion-icon" aria-hidden="true">⚡</span>
             <div class="accordion-text">
               <div class="accordion-title">Google Gemini API</div>
-              <div class="accordion-sub" data-i18n="geminiSub">Free (15 req/min), no PC or servers required</div>
+              <div class="accordion-sub" data-i18n="geminiSub">Free tier, no PC or servers required</div>
             </div>
           </div>
-          <div class="accordion-radio"></div>
-        </div>
+          <div class="accordion-radio" aria-hidden="true"></div>
+        </button>
         <div class="accordion-body">
           <div class="form-group">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.35rem;">
-              <label class="form-label" data-i18n="geminiKeyLabel">Google Gemini API Key</label>
-              <a href="https://aistudio.google.com/app/apikey" target="_blank" class="link-hint" data-i18n="getKeyHint">🔑 Get free key</a>
+            <div class="label-link-row">
+              <label for="gemini-key-input" class="form-label" data-i18n="geminiKeyLabel">Google Gemini API Key</label>
+              <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer" class="link-hint" data-i18n="getKeyHint">Get free key</a>
             </div>
             <div class="input-with-icon">
               <input type="password" class="input-sm custom-dark-input" id="gemini-key-input" placeholder="AIzaSy...">
-              <button class="btn-icon toggle-pass-btn" type="button">👁️</button>
+              <button class="btn-icon toggle-pass-btn" type="button" aria-label="Toggle API key visibility">👁</button>
             </div>
           </div>
-          <div class="form-group" style="margin-top: 0.75rem;">
-            <label class="form-label" data-i18n="geminiModelLabel">Gemini Model</label>
+          <div class="form-group">
+            <label for="gemini-model-select" class="form-label" data-i18n="geminiModelLabel">Gemini Model</label>
             <select class="input-sm custom-dark-select" id="gemini-model-select">
-              <option value="auto" selected data-i18n="geminiAutoOption">🤖 Auto-select (Recommended — best working model)</option>
-              <option value="gemini-3.6-flash">⚡ Gemini 3.6 Flash</option>
-              <option value="gemini-3.7-flash">🚀 Gemini 3.7 Flash</option>
-              <option value="gemini-3.5-flash">⚡ Gemini 3.5 Flash</option>
-              <option value="gemini-flash-latest">⚡ Gemini Flash Latest</option>
+              <option value="auto" selected data-i18n="geminiAutoOption">Auto-select (Recommended)</option>
+              <option value="gemini-2.5-flash">Gemini 2.5 Flash</option>
+              <option value="gemini-2.5-pro">Gemini 2.5 Pro</option>
+              <option value="gemini-2.0-flash">Gemini 2.0 Flash</option>
+              <option value="gemini-flash-latest">Gemini Flash Latest</option>
             </select>
           </div>
         </div>
       </div>
 
-      <!-- Accordion Item 2: OpenRouter -->
+      <!-- Provider 2: OpenRouter -->
       <div class="accordion-item" data-provider="openrouter">
-        <div class="accordion-header">
+        <button type="button" class="accordion-header" aria-expanded="false">
           <div class="accordion-title-row">
-            <span class="accordion-icon">🌐</span>
+            <span class="accordion-icon" aria-hidden="true">🌐</span>
             <div class="accordion-text">
               <div class="accordion-title">OpenRouter API</div>
-              <div class="accordion-sub" data-i18n="openrouterSub">Llama 3 70B, Claude 3.5, DeepSeek, Qwen</div>
+              <div class="accordion-sub" data-i18n="openrouterSub">Llama 3.3 70B, Claude, DeepSeek, Qwen</div>
             </div>
           </div>
-          <div class="accordion-radio"></div>
-        </div>
+          <div class="accordion-radio" aria-hidden="true"></div>
+        </button>
         <div class="accordion-body">
           <div class="form-group">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.35rem;">
-              <label class="form-label" data-i18n="openrouterKeyLabel">OpenRouter API Key</label>
-              <a href="https://openrouter.ai/keys" target="_blank" class="link-hint" data-i18n="openrouterKeysHint">🔑 OpenRouter Keys</a>
+            <div class="label-link-row">
+              <label for="openrouter-key-input" class="form-label" data-i18n="openrouterKeyLabel">OpenRouter API Key</label>
+              <a href="https://openrouter.ai/keys" target="_blank" rel="noopener noreferrer" class="link-hint" data-i18n="openrouterKeysHint">OpenRouter Keys</a>
             </div>
             <div class="input-with-icon">
               <input type="password" class="input-sm custom-dark-input" id="openrouter-key-input" placeholder="sk-or-v1-...">
-              <button class="btn-icon toggle-pass-btn" type="button">👁️</button>
+              <button class="btn-icon toggle-pass-btn" type="button" aria-label="Toggle API key visibility">👁</button>
             </div>
           </div>
-          <div class="form-group" style="margin-top: 0.75rem;">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.35rem;">
-              <label class="form-label" data-i18n="openrouterModelLabel">OpenRouter Model</label>
-              <a href="https://openrouter.ai/models?max_price=0" target="_blank" class="link-hint" data-i18n="openrouterFreeModelsHint">🎁 Free Models</a>
+          <div class="form-group">
+            <div class="label-link-row">
+              <label for="openrouter-preset-select" class="form-label" data-i18n="openrouterModelLabel">OpenRouter Model</label>
+              <a href="https://openrouter.ai/models?max_price=0" target="_blank" rel="noopener noreferrer" class="link-hint" data-i18n="openrouterFreeModelsHint">Free Models</a>
             </div>
-            <select class="input-sm custom-dark-select" id="openrouter-preset-select" style="margin-bottom: 0.5rem;">
-              <option value="openrouter/free" selected data-i18n="openrouterFreeOption">🤖 Auto-select free model (openrouter/free)</option>
-              <option value="meta-llama/llama-3.3-70b-instruct:free">🦙 Llama 3.3 70B Free</option>
-              <option value="deepseek/deepseek-r1:free">🧠 DeepSeek R1 Free</option>
-              <option value="qwen/qwen-2.5-72b-instruct:free">🌐 Qwen 2.5 72B Free</option>
-              <option value="mistralai/mistral-small-24b-instruct-2501:free">🌪️ Mistral Small 24B Free</option>
-              <option value="custom">✏️ Custom model slug</option>
+            <select class="input-sm custom-dark-select" id="openrouter-preset-select">
+              <option value="openrouter/free" selected data-i18n="openrouterFreeOption">Auto-select free model (openrouter/free)</option>
+              <option value="meta-llama/llama-3.3-70b-instruct:free">Llama 3.3 70B Free</option>
+              <option value="deepseek/deepseek-r1:free">DeepSeek R1 Free</option>
+              <option value="qwen/qwen-2.5-72b-instruct:free">Qwen 2.5 72B Free</option>
+              <option value="mistralai/mistral-small-24b-instruct-2501:free">Mistral Small 24B Free</option>
+              <option value="custom" data-i18n="customModelOption">Custom model slug</option>
             </select>
+            <label for="openrouter-model-input" class="visually-hidden">Custom OpenRouter model slug</label>
             <input type="text" class="input-sm custom-dark-input" id="openrouter-model-input" placeholder="openrouter/free" value="openrouter/free">
           </div>
         </div>
       </div>
 
-      <!-- Accordion Item 3: g4f Server -->
+      <!-- Provider 3: g4f Python Server -->
       <div class="accordion-item" data-provider="g4f">
-        <div class="accordion-header">
+        <button type="button" class="accordion-header" aria-expanded="false">
           <div class="accordion-title-row">
-            <span class="accordion-icon">📡</span>
+            <span class="accordion-icon" aria-hidden="true">📡</span>
             <div class="accordion-text">
               <div class="accordion-title">g4f Python Server</div>
               <div class="accordion-sub" data-i18n="g4fSub">Connect to Python backend on PC or Cloud</div>
             </div>
           </div>
-          <div class="accordion-radio"></div>
-        </div>
+          <div class="accordion-radio" aria-hidden="true"></div>
+        </button>
         <div class="accordion-body">
           <div class="form-group">
-            <label class="form-label" data-i18n="serverUrlLabel">Server Address (IP or URL)</label>
-            <input type="text" class="input-sm custom-dark-input" id="server-url-input" placeholder="http://192.168.1.100:8080 or https://my-server.onrender.com">
-            <span class="field-desc" data-i18n="serverUrlHint">Enter computer IP address on Wi-Fi network or cloud server URL.</span>
+            <label for="server-url-input" class="form-label" data-i18n="serverUrlLabel">Server Address (IP or URL)</label>
+            <input type="text" class="input-sm custom-dark-input" id="server-url-input" placeholder="http://localhost:8080 or https://my-server.onrender.com">
+            <span class="field-desc" data-i18n="serverUrlHint">Leave empty to use the same origin, or enter your Python server URL.</span>
           </div>
         </div>
       </div>
 
-      <!-- Accordion Item 4: OpenAI / Custom Proxy -->
+      <!-- Provider 4: OpenAI / Local API -->
       <div class="accordion-item" data-provider="openai">
-        <div class="accordion-header">
+        <button type="button" class="accordion-header" aria-expanded="false">
           <div class="accordion-title-row">
-            <span class="accordion-icon">🤖</span>
+            <span class="accordion-icon" aria-hidden="true">🤖</span>
             <div class="accordion-text">
               <div class="accordion-title">OpenAI / Local API (Ollama / LM Studio)</div>
-              <div class="accordion-sub" data-i18n="openaiSub">Custom Base URL for any local LLMs</div>
+              <div class="accordion-sub" data-i18n="openaiSub">Custom Base URL for any OpenAI-compatible API</div>
             </div>
           </div>
-          <div class="accordion-radio"></div>
-        </div>
+          <div class="accordion-radio" aria-hidden="true"></div>
+        </button>
         <div class="accordion-body">
           <div class="form-group">
-            <label class="form-label" data-i18n="openaiBaseUrlLabel">Base URL</label>
+            <label for="openai-baseurl-input" class="form-label" data-i18n="openaiBaseUrlLabel">Base URL</label>
             <input type="text" class="input-sm custom-dark-input" id="openai-baseurl-input" placeholder="https://api.openai.com/v1 or http://localhost:11434/v1">
           </div>
-          <div class="form-group" style="margin-top: 0.6rem;">
-            <label class="form-label" data-i18n="apiKeyLabel">API Key</label>
+          <div class="form-group">
+            <label for="api-key-input" class="form-label" data-i18n="apiKeyLabel">API Key</label>
             <div class="input-with-icon">
               <input type="password" class="input-sm custom-dark-input" id="api-key-input" placeholder="sk-...">
-              <button class="btn-icon toggle-pass-btn" type="button">👁️</button>
+              <button class="btn-icon toggle-pass-btn" type="button" aria-label="Toggle API key visibility">👁</button>
             </div>
           </div>
-          <div class="form-group" style="margin-top: 0.6rem;">
-            <label class="form-label" data-i18n="modelLabel">Model</label>
+          <div class="form-group">
+            <label for="openai-model-input" class="form-label" data-i18n="modelLabel">Model</label>
             <input type="text" class="input-sm custom-dark-input" id="openai-model-input" placeholder="gpt-4o" value="gpt-4o">
           </div>
         </div>
       </div>
 
-      <!-- Accordion Item 5: Groq API -->
+      <!-- Provider 5: Groq API -->
       <div class="accordion-item" data-provider="groq">
-        <div class="accordion-header">
+        <button type="button" class="accordion-header" aria-expanded="false">
           <div class="accordion-title-row">
-            <span class="accordion-icon">⚡</span>
+            <span class="accordion-icon" aria-hidden="true">🚀</span>
             <div class="accordion-text">
               <div class="accordion-title">Groq API</div>
-              <div class="accordion-sub" data-i18n="groqSub">500+ tokens/sec, free tier (Llama 3.3, DeepSeek R1)</div>
+              <div class="accordion-sub" data-i18n="groqSub">Ultra-fast inference with free tier</div>
             </div>
           </div>
-          <div class="accordion-radio"></div>
-        </div>
+          <div class="accordion-radio" aria-hidden="true"></div>
+        </button>
         <div class="accordion-body">
           <div class="form-group">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.35rem;">
-              <label class="form-label" data-i18n="groqKeyLabel">Groq API Key</label>
-              <a href="https://console.groq.com/keys" target="_blank" class="link-hint" data-i18n="groqKeysHint">🔑 Get Groq Key</a>
+            <div class="label-link-row">
+              <label for="groq-key-input" class="form-label" data-i18n="groqKeyLabel">Groq API Key</label>
+              <a href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer" class="link-hint" data-i18n="groqKeysHint">Get Groq Key</a>
             </div>
             <div class="input-with-icon">
               <input type="password" class="input-sm custom-dark-input" id="groq-key-input" placeholder="gsk_...">
-              <button class="btn-icon toggle-pass-btn" type="button">👁️</button>
+              <button class="btn-icon toggle-pass-btn" type="button" aria-label="Toggle API key visibility">👁</button>
             </div>
           </div>
-          <div class="form-group" style="margin-top: 0.75rem;">
-            <label class="form-label" data-i18n="groqModelLabel">Groq Model</label>
+          <div class="form-group">
+            <label for="groq-model-select" class="form-label" data-i18n="groqModelLabel">Groq Model</label>
             <select class="input-sm custom-dark-select" id="groq-model-select">
-              <option value="llama-3.3-70b-versatile" selected>🦙 Llama 3.3 70B Versatile</option>
-              <option value="llama-3.1-8b-instant">⚡ Llama 3.1 8B Instant</option>
-              <option value="deepseek-r1-distill-llama-70b">🧠 DeepSeek R1 Distill 70B</option>
-              <option value="mixtral-8x7b-32768">🌪️ Mixtral 8x7B</option>
+              <option value="llama-3.3-70b-versatile" selected>Llama 3.3 70B Versatile</option>
+              <option value="llama-3.1-8b-instant">Llama 3.1 8B Instant</option>
+              <option value="deepseek-r1-distill-llama-70b">DeepSeek R1 Distill 70B</option>
+              <option value="mixtral-8x7b-32768">Mixtral 8x7B</option>
             </select>
           </div>
         </div>
       </div>
 
-      <!-- Accordion Item 6: Anthropic Claude API -->
+      <!-- Provider 6: Anthropic Claude API -->
       <div class="accordion-item" data-provider="anthropic">
-        <div class="accordion-header">
+        <button type="button" class="accordion-header" aria-expanded="false">
           <div class="accordion-title-row">
-            <span class="accordion-icon">🎭</span>
+            <span class="accordion-icon" aria-hidden="true">🎭</span>
             <div class="accordion-text">
               <div class="accordion-title">Anthropic Claude API</div>
-              <div class="accordion-sub" data-i18n="anthropicSub">Claude 3.5 Sonnet, Claude 3.5 Haiku, Claude 3 Opus</div>
+              <div class="accordion-sub" data-i18n="anthropicSub">Claude 3.5 Sonnet, Haiku &amp; Opus</div>
             </div>
           </div>
-          <div class="accordion-radio"></div>
-        </div>
+          <div class="accordion-radio" aria-hidden="true"></div>
+        </button>
         <div class="accordion-body">
           <div class="form-group">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.35rem;">
-              <label class="form-label" data-i18n="anthropicKeyLabel">Anthropic API Key</label>
-              <a href="https://console.anthropic.com/settings/keys" target="_blank" class="link-hint" data-i18n="anthropicKeysHint">🔑 Anthropic Keys</a>
+            <div class="label-link-row">
+              <label for="anthropic-key-input" class="form-label" data-i18n="anthropicKeyLabel">Anthropic API Key</label>
+              <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener noreferrer" class="link-hint" data-i18n="anthropicKeysHint">Anthropic Keys</a>
             </div>
             <div class="input-with-icon">
               <input type="password" class="input-sm custom-dark-input" id="anthropic-key-input" placeholder="sk-ant-api03-...">
-              <button class="btn-icon toggle-pass-btn" type="button">👁️</button>
+              <button class="btn-icon toggle-pass-btn" type="button" aria-label="Toggle API key visibility">👁</button>
             </div>
           </div>
-          <div class="form-group" style="margin-top: 0.75rem;">
-            <label class="form-label" data-i18n="anthropicModelLabel">Claude Model</label>
+          <div class="form-group">
+            <label for="anthropic-model-select" class="form-label" data-i18n="anthropicModelLabel">Claude Model</label>
             <select class="input-sm custom-dark-select" id="anthropic-model-select">
-              <option value="claude-3-5-sonnet-20241022" selected>🎭 Claude 3.5 Sonnet</option>
-              <option value="claude-3-5-haiku-20241022">⚡ Claude 3.5 Haiku</option>
-              <option value="claude-3-opus-20240229">👑 Claude 3 Opus</option>
+              <option value="claude-3-5-sonnet-20241022" selected>Claude 3.5 Sonnet</option>
+              <option value="claude-3-5-haiku-20241022">Claude 3.5 Haiku</option>
+              <option value="claude-3-opus-20240229">Claude 3 Opus</option>
             </select>
           </div>
         </div>
       </div>
 
-      <!-- Accordion Item 5: Offline Engine -->
-      <div class="accordion-item" data-provider="built-in">
-        <div class="accordion-header">
-          <div class="accordion-title-row">
-            <span class="accordion-icon">📦</span>
-            <div class="accordion-text">
-              <div class="accordion-title">Built-in Offline Engine</div>
-              <div class="accordion-sub" data-i18n="builtinSub">100% Offline operation without internet or servers</div>
-            </div>
-          </div>
-          <div class="accordion-radio"></div>
-        </div>
-        <div class="accordion-body">
-          <div class="provider-desc-badge" data-i18n="builtinDesc">
-            📦 Uses local built-in RPG engine. Requires no internet, keys, or servers.
-          </div>
-        </div>
-      </div>
-
-      <!-- Section Divider -->
-      <div class="settings-group-header" style="margin-top: 1rem;" data-i18n="genSettingsHeader">Generation Parameters & Testing</div>
+      <div class="settings-group-header" data-i18n="genSettingsHeader">Generation Parameters &amp; Testing</div>
 
       <div class="accordion-static-panel">
         <div class="form-row-2col">
           <div class="form-group">
-            <div style="display: flex; justify-content: space-between;">
-              <label class="form-label" data-i18n="tempLabel">Creativity (Temperature)</label>
+            <div class="label-link-row">
+              <label for="temp-slider" class="form-label" data-i18n="tempLabel">Creativity (Temperature)</label>
               <span class="range-value-badge" id="temp-val">0.8</span>
             </div>
             <input type="range" class="custom-range-slider" id="temp-slider" min="0.1" max="1.5" step="0.05" value="0.8">
           </div>
 
           <div class="form-group">
-            <div style="display: flex; justify-content: space-between;">
-              <label class="form-label" data-i18n="contextLengthLabel">Memory Depth (Context)</label>
+            <div class="label-link-row">
+              <label for="context-slider" class="form-label" data-i18n="contextLengthLabel">Memory Depth (Context)</label>
               <span class="range-value-badge" id="context-val">10 msgs</span>
             </div>
             <input type="range" class="custom-range-slider" id="context-slider" min="4" max="25" step="1" value="10">
           </div>
         </div>
 
-        <div class="test-connection-bar" style="margin-top: 1rem;">
-          <button class="btn-tool" id="test-connection-btn" style="padding: 0.5rem 1rem; font-weight: 600;" data-i18n="testConnectionBtn">
-            🧪 Test Connection
+        <div class="test-connection-bar">
+          <button type="button" class="btn-secondary test-conn-btn" id="test-connection-btn" data-i18n="testConnectionBtn">
+            Test Connection
           </button>
+          <span class="connection-status-badge" id="connection-status-badge" aria-live="polite"></span>
         </div>
       </div>
-
     </div>
   </div>
 
-  <!-- Animated d20 Dice Roll Overlay -->
-  <div class="dice-overlay-modal" id="dice-overlay-modal">
-    <div class="d20-stage">
-      <div class="d20-die" id="d20-die-face">20</div>
-    </div>
-    <div class="dice-label-text" id="dice-overlay-label">Rolling d20 die...</div>
-  </div>
-
-  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
   <script type="module" src="/src/js/app.js"></script>
-<svg style="display:none;"><defs>
-<g id="icon-0"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></g>
-<g id="icon-1"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></g>
-<g id="icon-2"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></g>
-<g id="icon-3"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></g>
-<g id="icon-4"><circle cx="12" cy="12" r="2"/><circle cx="12" cy="5" r="2"/><circle cx="12" cy="19" r="2"/></g>
-<g id="icon-5"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></g>
-<g id="icon-6"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></g>
-<g id="icon-7"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></g>
-<g id="icon-8"><path d="M14.5 17.5 3 6V3h3l11.5 11.5"/><path d="m13 19 6-6"/><path d="m16 16 3 3"/><path d="m19 13 3 3"/></g>
-<g id="icon-9"><circle cx="12" cy="12" r="10"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></g>
-<g id="icon-10"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></g>
-<g id="icon-11"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></g>
-<g id="icon-12"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></g>
-<g id="icon-13"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></g>
-<g id="icon-14"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></g>
-<g id="icon-15"><line x1="12" y1="17" x2="12" y2="22"/><path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6a3 3 0 0 0-6 0v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z"/></g>
-<g id="icon-16"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></g>
-<g id="icon-17"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></g>
-<g id="icon-18"><polygon points="5 3 19 12 5 21 5 3"/></g>
-<g id="icon-19"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5v0a5.5 5.5 0 0 1-5.5 5.5H11"/></g>
-<g id="icon-20"><path d="M21.5 2v6h-6"/><path d="M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></g>
-<g id="icon-21"><path d="M20 5H9l-7 7 7 7h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2Z"/><line x1="18" y1="9" x2="12" y2="15"/><line x1="12" y1="9" x2="18" y2="15"/></g>
-<g id="icon-22"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></g>
-<g id="icon-23"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></g>
-<g id="icon-24"><path d="M14.5 17.5 3 6V3h3l11.5 11.5"/><path d="m13 19 6-6"/><path d="M16 16 20 20"/><path d="M19 21 21 19"/></g>
-<g id="icon-25"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></g>
-<g id="icon-26"><circle cx="12" cy="12" r="10"/><path d="m4.93 4.93 4.24 4.24"/><path d="m14.83 9.17 4.24-4.24"/><path d="m14.83 14.83 4.24 4.24"/><path d="m9.17 14.83-4.24 4.24"/><circle cx="12" cy="12" r="4"/></g>
-<g id="icon-27"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></g>
-<g id="icon-28"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></g>
-<g id="icon-29"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></g>
-<g id="icon-30"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></g>
-<g id="icon-31"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><polyline points="9 15 12 12 15 15"/></g>
-<g id="icon-32"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></g>
-<g id="icon-33"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></g>
-<g id="icon-34"><polyline points="6 9 12 15 18 9"/></g>
-<g id="icon-35"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></g>
-<g id="icon-36"><polyline points="6 9 12 15 18 9"/></g>
-<g id="icon-37"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></g>
-<g id="icon-38"><polyline points="6 9 12 15 18 9"/></g>
-<g id="icon-39"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></g>
-<g id="icon-40"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></g>
-<g id="icon-41"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></g>
-</defs></svg>
 </body>
 </html>

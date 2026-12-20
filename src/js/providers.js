@@ -1,0 +1,507 @@
+/**
+ * OdAI Multi-Provider LLM Client: Gemini, OpenRouter, g4f, OpenAI/Local, Groq, Anthropic.
+ */
+import { GEMINI_FALLBACK_MODELS } from './config.js';
+import { constructAIPrompt, sanitizeAIResponseText } from './prompts.js';
+import { state } from './state.js';
+
+function getG4FBaseUrl(config = state.engineConfig) {
+  const custom = (config.serverUrl || '').trim().replace(/\/+$/, '');
+  return custom || '';
+}
+
+async function fetchWithTimeout(url, options = {}, timeoutMs = 20000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } catch (err) {
+    if (err && err.name === 'AbortError') {
+      throw new Error(`Request timed out after ${Math.round(timeoutMs / 1000)}s`);
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function readErrorMessage(response) {
+  try {
+    const data = await response.json();
+    return data?.error?.message || data?.error || data?.message || `HTTP ${response.status}`;
+  } catch {
+    try {
+      const text = await response.text();
+      return text.slice(0, 200) || `HTTP ${response.status}`;
+    } catch {
+      return `HTTP ${response.status}`;
+    }
+  }
+}
+
+export function normalizeConversationMessages(
+  messages,
+  {
+    assistantRole = 'assistant',
+    requireFirstUser = false,
+    requireLastUser = false,
+    fallbackStartText = '(Start the story.)',
+    continueCue = '(Continue.)',
+  } = {},
+) {
+  const normalized = [];
+  const list = Array.isArray(messages) ? messages : [];
+
+  for (const m of list) {
+    if (!m || typeof m.content !== 'string') continue;
+    const rawContent = m.content.trim();
+    if (!rawContent) continue;
+
+    let role;
+    let content = rawContent;
+    if (m.role === 'assistant') {
+      role = assistantRole;
+    } else if (m.role === 'system') {
+      role = 'user';
+      content = `[System] ${rawContent}`;
+    } else {
+      role = 'user';
+    }
+
+    const prev = normalized[normalized.length - 1];
+    if (prev && prev.role === role) {
+      prev.content = `${prev.content}\n\n${content}`;
+    } else {
+      normalized.push({ role, content });
+    }
+  }
+
+  if (normalized.length === 0) {
+    return [{ role: 'user', content: fallbackStartText }];
+  }
+  if (requireFirstUser && normalized[0].role !== 'user') {
+    normalized.unshift({ role: 'user', content: fallbackStartText });
+  }
+  if (requireLastUser && normalized[normalized.length - 1].role !== 'user') {
+    normalized.push({ role: 'user', content: continueCue });
+  }
+
+  return normalized;
+}
+
+export async function getValidGeminiModelsFromAPI(apiKey) {
+  if (!apiKey) return [];
+  try {
+    const res = await fetchWithTimeout(
+      'https://generativelanguage.googleapis.com/v1beta/models',
+      {
+        method: 'GET',
+        headers: { 'x-goog-api-key': apiKey },
+      },
+      8000,
+    );
+    if (!res.ok) return [];
+    const data = await res.json();
+    if (!Array.isArray(data.models)) return [];
+    return data.models
+      .filter((m) => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
+      .map((m) => String(m.name || '').replace(/^models\//, ''))
+      .filter((name) => name.includes('gemini') && !/(embedding|imagen|image|tts|audio|live|vision|aqa|robotics|computer-use|exp|preview)/i.test(name));
+  } catch {
+    return [];
+  }
+}
+
+async function callGemini(promptData, config) {
+  const apiKey = (config.geminiKey || '').trim();
+  if (!apiKey) throw new Error('Gemini API key is not configured.');
+
+  const selected = (config.geminiModel || 'auto').trim();
+  const candidates = [];
+  if (selected && selected !== 'auto') {
+    candidates.push(selected);
+  } else {
+    const discovered = await getValidGeminiModelsFromAPI(apiKey);
+    if (discovered.length > 0) {
+      const discoveredSet = new Set(discovered);
+      const preferredFallbacks = GEMINI_FALLBACK_MODELS.filter((m) => discoveredSet.has(m));
+      const otherFlash = discovered.filter((m) => m.includes('flash') && !m.includes('lite'));
+      candidates.push(...preferredFallbacks, ...otherFlash);
+    }
+    candidates.push(...GEMINI_FALLBACK_MODELS);
+  }
+  const uniqueModels = [...new Set(candidates)].slice(0, 3);
+
+  const normalized = normalizeConversationMessages(promptData.messages, {
+    assistantRole: 'model',
+    requireFirstUser: true,
+    requireLastUser: true,
+  });
+  const contents = normalized.map((m) => ({
+    role: m.role,
+    parts: [{ text: m.content }],
+  }));
+
+  const body = {
+    systemInstruction: { parts: [{ text: promptData.systemPrompt }] },
+    contents,
+    generationConfig: {
+      temperature: Number(config.temperature) || 0.8,
+      maxOutputTokens: 2048,
+    },
+  };
+
+  let lastErr = null;
+  for (const model of uniqueModels) {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+    const res = await fetchWithTimeout(
+      url,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': apiKey,
+        },
+        body: JSON.stringify(body),
+      },
+      25000,
+    );
+
+    if (res.ok) {
+      const data = await res.json();
+      const parts = data?.candidates?.[0]?.content?.parts;
+      const text = Array.isArray(parts)
+        ? parts.filter((p) => !p.thought).map((p) => p.text || '').join('').trim()
+        : '';
+      if (text) return text;
+      lastErr = new Error(`Model ${model} returned empty content.`);
+      continue;
+    }
+
+    const msg = await readErrorMessage(res);
+    lastErr = new Error(msg);
+    // Bail immediately on auth or rate-limit errors instead of stalling across fallbacks
+    if (res.status === 401 || res.status === 403 || res.status === 429) {
+      throw lastErr;
+    }
+  }
+  throw lastErr || new Error('Gemini API request failed.');
+}
+
+async function callOpenAICompatible({ url, apiKey, model, promptData, temperature, extraHeaders = {} }) {
+  const headers = {
+    'Content-Type': 'application/json',
+    ...extraHeaders,
+  };
+  if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
+
+  const normalized = normalizeConversationMessages(promptData.messages, {
+    assistantRole: 'assistant',
+    requireFirstUser: false,
+    requireLastUser: false,
+  });
+  const messages = [{ role: 'system', content: promptData.systemPrompt }, ...normalized];
+  const res = await fetchWithTimeout(
+    url,
+    {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        model,
+        messages,
+        temperature: Number(temperature) || 0.8,
+        max_tokens: 2048,
+      }),
+    },
+    30000,
+  );
+
+  if (!res.ok) {
+    throw new Error(await readErrorMessage(res));
+  }
+  const data = await res.json();
+  const content = data?.choices?.[0]?.message?.content;
+  if (!content || typeof content !== 'string') {
+    throw new Error('Model returned an empty response.');
+  }
+  return content.trim();
+}
+
+async function callAnthropic(promptData, config) {
+  const apiKey = (config.anthropicKey || '').trim();
+  if (!apiKey) throw new Error('Anthropic API key is not configured.');
+
+  const messages = normalizeConversationMessages(promptData.messages, {
+    assistantRole: 'assistant',
+    requireFirstUser: true,
+    requireLastUser: true,
+  });
+
+  const res = await fetchWithTimeout(
+    'https://api.anthropic.com/v1/messages',
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': apiKey,
+        'anthropic-version': '2023-06-01',
+        'anthropic-dangerous-direct-browser-access': 'true',
+      },
+      body: JSON.stringify({
+        model: config.anthropicModel || 'claude-3-5-sonnet-20241022',
+        max_tokens: 2048,
+        temperature: Math.min(1, Number(config.temperature) || 0.8),
+        system: promptData.systemPrompt,
+        messages,
+      }),
+    },
+    30000,
+  );
+
+  if (!res.ok) {
+    throw new Error(await readErrorMessage(res));
+  }
+  const data = await res.json();
+  const text = Array.isArray(data?.content)
+    ? data.content.map((c) => c.text || '').join('').trim()
+    : '';
+  if (!text) throw new Error('Anthropic returned an empty response.');
+  return text;
+}
+
+async function callG4F(historySlice, config, systemPromptOverride = '') {
+  const baseUrl = getG4FBaseUrl(config);
+  const lastUserMsg = [...historySlice].reverse().find((m) => m.type !== 'ai' && m.type !== 'system');
+  const payload = {
+    prompt: lastUserMsg?.text || '',
+    scenario: state.currentScenarioKey,
+    memory: state.memory,
+    authorNote: state.authorNote,
+    inventory: state.inventory,
+    behaviorPreset: state.behaviorPreset,
+    casualMode: state.casualMode,
+    realismMode: state.realismMode,
+    history: historySlice,
+    lang: state.language,
+    temperature: config.temperature,
+    contextLength: config.contextLength,
+  };
+  if (systemPromptOverride) {
+    payload.systemPrompt = systemPromptOverride;
+  }
+  const res = await fetchWithTimeout(
+    `${baseUrl}/api/generate`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    },
+    45000,
+  );
+  if (!res.ok) {
+    throw new Error(await readErrorMessage(res));
+  }
+  const data = await res.json();
+  if (!data?.response) throw new Error(data?.error || 'g4f returned an empty response.');
+  return String(data.response).trim();
+}
+
+async function dispatchPrompt(promptData, historySlice, config = state.engineConfig, { useDirectSystemPrompt = false } = {}) {
+  switch (config.mode) {
+    case 'gemini':
+      return callGemini(promptData, config);
+    case 'openrouter': {
+      const apiKey = (config.openrouterKey || '').trim();
+      if (!apiKey) throw new Error('OpenRouter API key is not configured.');
+      return callOpenAICompatible({
+        url: 'https://openrouter.ai/api/v1/chat/completions',
+        apiKey,
+        model: (config.openrouterModel || 'openrouter/free').trim(),
+        promptData,
+        temperature: config.temperature,
+        extraHeaders: {
+          'HTTP-Referer': typeof location !== 'undefined' ? location.origin : 'https://od-ai.vercel.app',
+          'X-Title': 'OdAI',
+        },
+      });
+    }
+    case 'openai': {
+      const base = (config.openaiBaseUrl || 'https://api.openai.com/v1').trim().replace(/\/+$/, '');
+      return callOpenAICompatible({
+        url: `${base}/chat/completions`,
+        apiKey: (config.apiKey || '').trim(),
+        model: (config.openaiModel || 'gpt-4o').trim(),
+        promptData,
+        temperature: config.temperature,
+      });
+    }
+    case 'groq': {
+      const apiKey = (config.groqKey || '').trim();
+      if (!apiKey) throw new Error('Groq API key is not configured.');
+      return callOpenAICompatible({
+        url: 'https://api.groq.com/openai/v1/chat/completions',
+        apiKey,
+        model: config.groqModel || 'llama-3.3-70b-versatile',
+        promptData,
+        temperature: config.temperature,
+      });
+    }
+    case 'anthropic':
+      return callAnthropic(promptData, config);
+    case 'g4f':
+      return callG4F(historySlice, config, useDirectSystemPrompt ? promptData.systemPrompt : '');
+    default:
+      return callGemini(promptData, config);
+  }
+}
+
+export async function generateStoryReply(historyOverride = null) {
+  const historySlice = Array.isArray(historyOverride) ? historyOverride : state.history;
+  const promptData = constructAIPrompt({
+    history: historySlice,
+    scenarioKey: state.currentScenarioKey,
+    memory: state.memory,
+    authorNote: state.authorNote,
+    inventory: state.inventory,
+    behaviorPreset: state.behaviorPreset,
+    casualMode: state.casualMode,
+    realismMode: state.realismMode,
+    lang: state.language,
+    contextLength: state.engineConfig.contextLength,
+  });
+
+  const rawReply = await dispatchPrompt(promptData, historySlice, state.engineConfig);
+  const cleaned = sanitizeAIResponseText(rawReply);
+  if (!cleaned) throw new Error('AI returned an empty response after cleanup.');
+  return cleaned;
+}
+
+export async function callDirectPrompt(systemPrompt, userPrompt) {
+  const promptData = {
+    systemPrompt: String(systemPrompt || 'You are a helpful creative assistant.'),
+    messages: [{ role: 'user', content: String(userPrompt || '') }],
+    flatPrompt: `${systemPrompt || ''}\n\n${userPrompt || ''}`,
+  };
+  const syntheticHistory = [{ type: 'user', text: String(userPrompt || '') }];
+  const raw = await dispatchPrompt(promptData, syntheticHistory, state.engineConfig, { useDirectSystemPrompt: true });
+  return sanitizeAIResponseText(raw);
+}
+
+export async function validatePlayerAction(actionText) {
+  if (state.casualMode || !state.realismMode) return { allowed: true };
+  if (state.engineConfig.mode !== 'g4f') return { allowed: true };
+
+  try {
+    const baseUrl = getG4FBaseUrl(state.engineConfig);
+    const res = await fetchWithTimeout(
+      `${baseUrl}/api/validate-realism`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: actionText,
+          scenario: state.currentScenarioKey,
+          inventory: state.inventory,
+          lang: state.language,
+        }),
+      },
+      12000,
+    );
+    if (!res.ok) return { allowed: true };
+    const data = await res.json();
+    if (data && data.allowed === false) {
+      return { allowed: false, reason: String(data.reason || '') };
+    }
+  } catch {
+    // Do not block gameplay if realism server is unreachable
+  }
+  return { allowed: true };
+}
+
+export async function testAIConnection(config = state.engineConfig) {
+  try {
+    switch (config.mode) {
+      case 'gemini': {
+        const key = (config.geminiKey || '').trim();
+        if (!key) return { ok: false, message: 'Missing Gemini API key' };
+        const res = await fetchWithTimeout(
+          'https://generativelanguage.googleapis.com/v1beta/models',
+          { headers: { 'x-goog-api-key': key } },
+          10000,
+        );
+        if (!res.ok) return { ok: false, message: await readErrorMessage(res) };
+        const data = await res.json();
+        const count = Array.isArray(data.models) ? data.models.length : 0;
+        return { ok: true, message: `Gemini OK (${count} models)` };
+      }
+      case 'openrouter': {
+        const key = (config.openrouterKey || '').trim();
+        if (!key) return { ok: false, message: 'Missing OpenRouter API key' };
+        const res = await fetchWithTimeout(
+          'https://openrouter.ai/api/v1/auth/key',
+          { headers: { Authorization: `Bearer ${key}` } },
+          10000,
+        );
+        if (!res.ok) return { ok: false, message: await readErrorMessage(res) };
+        return { ok: true, message: 'OpenRouter OK' };
+      }
+      case 'groq': {
+        const key = (config.groqKey || '').trim();
+        if (!key) return { ok: false, message: 'Missing Groq API key' };
+        const res = await fetchWithTimeout(
+          'https://api.groq.com/openai/v1/models',
+          { headers: { Authorization: `Bearer ${key}` } },
+          10000,
+        );
+        if (!res.ok) return { ok: false, message: await readErrorMessage(res) };
+        return { ok: true, message: 'Groq OK' };
+      }
+      case 'openai': {
+        const base = (config.openaiBaseUrl || 'https://api.openai.com/v1').trim().replace(/\/+$/, '');
+        const headers = {};
+        if (config.apiKey) headers.Authorization = `Bearer ${config.apiKey.trim()}`;
+        const res = await fetchWithTimeout(`${base}/models`, { headers }, 10000);
+        if (!res.ok) return { ok: false, message: await readErrorMessage(res) };
+        return { ok: true, message: 'API endpoint OK' };
+      }
+      case 'anthropic': {
+        const key = (config.anthropicKey || '').trim();
+        if (!key) return { ok: false, message: 'Missing Anthropic API key' };
+        const res = await fetchWithTimeout(
+          'https://api.anthropic.com/v1/messages',
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-api-key': key,
+              'anthropic-version': '2023-06-01',
+              'anthropic-dangerous-direct-browser-access': 'true',
+            },
+            body: JSON.stringify({
+              model: config.anthropicModel || 'claude-3-5-haiku-20241022',
+              max_tokens: 8,
+              messages: [{ role: 'user', content: 'ping' }],
+            }),
+          },
+          12000,
+        );
+        if (!res.ok) return { ok: false, message: await readErrorMessage(res) };
+        return { ok: true, message: 'Anthropic OK' };
+      }
+      case 'g4f': {
+        const baseUrl = getG4FBaseUrl(config);
+        const res = await fetchWithTimeout(`${baseUrl}/api/status`, {}, 8000);
+        if (!res.ok) return { ok: false, message: await readErrorMessage(res) };
+        const data = await res.json();
+        return {
+          ok: true,
+          message: data.g4f_available ? 'g4f server OK' : 'Server reachable (g4f unavailable)',
+        };
+      }
+      default:
+        return { ok: false, message: 'Unknown provider' };
+    }
+  } catch (err) {
+    return { ok: false, message: err?.message || 'Connection failed' };
+  }
+}
