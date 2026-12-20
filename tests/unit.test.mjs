@@ -215,3 +215,20 @@ test('testAIConnection falls back to Vertex AI Express for AQ. keys when AI Stud
     clearGeminiEndpointCache();
   }
 });
+
+test('testAIConnection rejects pasted Google Project ID (gen-lang-client-...) without fetching', async () => {
+  const origFetch = globalThis.fetch;
+  let called = false;
+  globalThis.fetch = async () => {
+    called = true;
+    throw new Error('Should not fetch for Project ID');
+  };
+  try {
+    const res = await testAIConnection({ mode: 'gemini', geminiKey: 'gen-lang-client-0759334910' });
+    assert.equal(res.ok, false);
+    assert.match(res.message, /Project ID/i);
+    assert.equal(called, false);
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});

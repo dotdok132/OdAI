@@ -126,9 +126,18 @@ export function buildGeminiEndpointUrl(model, endpoint = 'aistudio') {
   return `https://generativelanguage.googleapis.com/v1beta/models/${encoded}:generateContent`;
 }
 
+function validateGeminiKeyInput(key) {
+  if (!key) return 'Missing Gemini API key';
+  if (/^gen-lang-client-/i.test(key)) {
+    return 'This is a Google Project ID (gen-lang-client-...), not an API key. Open API keys (click "1 key") in Google AI Studio and copy the actual key.';
+  }
+  return '';
+}
+
 async function callGemini(promptData, config) {
   const apiKey = (config.geminiKey || '').trim();
-  if (!apiKey) throw new Error('Gemini API key is not configured.');
+  const keyError = validateGeminiKeyInput(apiKey);
+  if (keyError) throw new Error(keyError);
 
   const isAQKey = apiKey.startsWith('AQ.');
   const cachedEndpoint = geminiEndpointCache.get(apiKey);
@@ -468,7 +477,8 @@ export async function testAIConnection(config = state.engineConfig) {
     switch (config.mode) {
       case 'gemini': {
         const key = (config.geminiKey || '').trim();
-        if (!key) return { ok: false, message: 'Missing Gemini API key' };
+        const keyError = validateGeminiKeyInput(key);
+        if (keyError) return { ok: false, message: keyError };
         const res = await fetchWithTimeout(
           'https://generativelanguage.googleapis.com/v1beta/models',
           { headers: { 'x-goog-api-key': key } },
